@@ -282,22 +282,14 @@ func _ready() -> void:
 	_place_staff()
 
 	# Staff serve customers from the start: _place_staff() opened each
-	# staffed teller window's line (_update_staff_lines()). Every loan desk
-	# takes walk-in applicants at its seat; only Loan Desk 1's worker pauses
-	# while the player works it (see _on_player_clocked_in/_out), and its
-	# seat is then the player's (_update_player_walk_in()).
-	for worker in loan_desk_workers:
-		var seat := LoanDeskSeat.new()
-		seat.name = "Seat" + worker.slot_name.replace(" ", "")
-		seat.slot_name = worker.slot_name
-		seat.layer = staff_layer
-		add_child(seat)
-		loan_seats[worker.slot_name] = seat
-		worker.seat = seat
-		worker.active = true
-	var review := loan_officer_screen.loan_review_screen
-	review.application_shown.connect(_on_loan_application_shown)
-	review.decision_recorded.connect(_on_loan_decision_recorded)
+	# staffed teller window's line (_update_staff_lines()). The loan desks'
+	# seats, walk-ins and review hooks are LoanDeskController's; it must
+	# exist before SlotWiring.install(), which reads Loan Desk 1's seat.
+	loan_desk = LoanDeskController.new()
+	loan_desk.name = "LoanDeskController"
+	loan_desk.room = self
+	add_child(loan_desk)
+	loan_desk.setup()
 	if XPManager.is_branch_manager_unlocked:
 		_apply_branch_manager_desks()
 
@@ -323,7 +315,8 @@ func _show_arrival_hints() -> void:
 	hud.show_hint_once(HintManager.Hint.OPENING_HOURS)
 
 func _process(_delta: float) -> void:
-	_update_player_walk_in()
+	# The Loan walk-in first, as before the desk-code move.
+	loan_desk.update_walk_in()
 	_update_interaction_prompt()
 	_update_attention_markers()
 	update_use_glows()
@@ -331,41 +324,19 @@ func _process(_delta: float) -> void:
 	_check_branch_opening()
 	_check_end_of_day()
 
-# --- loan walk-ins (LoanDeskSeat) ---------------------------------------------------
+# --- the Loan desk (LoanDeskController) ---------------------------------------------
 
-## Each loan desk's applicant seat, by desk slot.
-var loan_seats: Dictionary[String, LoanDeskSeat] = {}
+## The Loan Officer's desk code: the seats, walk-ins and review hooks.
+var loan_desk: LoanDeskController
 
+# Stand-in: forwards to LoanDeskController. Remove in a later cleanup.
+var loan_seats: Dictionary[String, LoanDeskSeat]:
+	get:
+		return loan_desk.seats
+
+# Stand-in: forwards to LoanDeskController. Remove in a later cleanup.
 func player_loan_seat() -> LoanDeskSeat:
-	var seat: LoanDeskSeat = loan_seats.get(ScheduleManager.SLOT_LOAN_DESK_1)
-	return seat
-
-## While the player works Loan Desk 1 with applications left, the pile's
-## next applicant walks in once the seat is free.
-func _update_player_walk_in() -> void:
-	var seat := player_loan_seat()
-	if seat == null or not seat.is_empty() or not loan_officer_screen.is_clocked_in():
-		return
-	if loan_officer_screen.applications_left() <= 0:
-		return
-	seat.arrive(LoanDeskManager.current_player_application())
-
-## The review screen shows `application`: its applicant is seated at the
-## desk, at once if still on the way (another, still leaving, goes at once).
-func _on_loan_application_shown(application: LoanApplication) -> void:
-	var seat := player_loan_seat()
-	if seat == null:
-		return
-	if seat.application != application:
-		seat.clear()
-		seat.arrive(application, true)
-	seat.seat_now()
-
-## Decided: the applicant reacts and walks out.
-func _on_loan_decision_recorded(application: LoanApplication) -> void:
-	var seat := player_loan_seat()
-	if seat != null and seat.application == application:
-		seat.send_off_after_decision(application)
+	return loan_desk.player_seat()
 
 # --- the business day (BusinessDay) -----------------------------------------------
 
