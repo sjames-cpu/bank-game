@@ -10,8 +10,12 @@ class_name TellerRoom
 ## yet to justify a second area. It's additive alongside the existing
 ## Teller desk/screen wiring below, not a change to it.
 ##
+## The Loan desk's own code (the seats, walk-ins, review hooks, opening the
+## desk, the unlock hint and the Loan parts of the marker, prompt and HUD
+## line) is LoanDeskController's (scripts/roles/loan/), created in _ready().
+##
 ## The role isn't available to the player until
-## XPManager.is_loan_officer_unlocked; _on_loan_officer_desk_interacted()
+## XPManager.is_loan_officer_unlocked; LoanDeskController.open_desk()
 ## checks that itself (rather than the desk script knowing about XPManager),
 ## so the desk is usable the moment it's earned. The desk is always visible
 ## and always detects the player — it's the branch's Loan Desk, worked by a
@@ -242,7 +246,6 @@ func _ready() -> void:
 	teller_screen.shift_clocked_out.connect(_on_shift_completed)
 	customer_queue.customer_abandoned.connect(_on_customer_abandoned)
 	loan_officer_desk.interacted.connect(_on_loan_officer_desk_interacted)
-	XPManager.loan_officer_unlocked.connect(_on_loan_officer_unlocked)
 
 	branch_manager_desk.interacted.connect(_on_branch_manager_desk_interacted)
 	branch_manager_screen.shift_clocked_in.connect(_on_branch_manager_clocked_in)
@@ -695,9 +698,9 @@ func _on_camera_zoom_changed(zoom: float) -> void:
 func teller_needs_player() -> bool:
 	return teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN and not customer_queue.queue.is_empty()
 
+# Stand-in: forwards to LoanDeskController. Remove in a later cleanup.
 func loan_needs_player() -> bool:
-	var seat := player_loan_seat()
-	return loan_officer_screen.is_clocked_in() and seat != null and seat.is_seated()
+	return loan_desk.needs_player()
 
 func manager_needs_player() -> bool:
 	return XPManager.is_branch_manager_unlocked and not StaffReviewManager.queue.is_empty()
@@ -754,12 +757,7 @@ func interaction_prompt_text(desk: Interactable) -> String:
 	if desk == loan_officer_desk:
 		if XPManager.is_branch_manager_unlocked:
 			return _staffed_desk_text(ScheduleManager.SLOT_LOAN_DESK_1, LOAN_DESK_STAFFED_TEXT)
-		if not XPManager.is_loan_officer_unlocked:
-			return "%s — unlocks at %d XP and %d Reputation" % [ScheduleManager.SLOT_LOAN_DESK_1, XPManager.XP_UNLOCK_THRESHOLD, XPManager.REPUTATION_UNLOCK_FLOOR]
-		var loan_action := "Clock in"
-		if loan_officer_screen.is_clocked_in():
-			loan_action = "Clock out" if loan_officer_screen.applications_left() == 0 else "Review applications"
-		return "%s — %s (%s)" % [key, loan_action, ScheduleManager.SLOT_LOAN_DESK_1]
+		return loan_desk.prompt_text(key)
 	if desk == branch_manager_desk:
 		return "%s — Branch Manager desk" % key
 	if desk == exit_door:
@@ -795,9 +793,9 @@ func describe_shift_status() -> String:
 		if BusinessDay.doors_closed() and waiting > 0:
 			teller_part += " · %d customer%s still waiting" % [waiting, "" if waiting == 1 else "s"]
 		parts.append(teller_part)
-	if loan_officer_screen.is_clocked_in():
-		# The HUD's slot line counts the slot's application.
-		parts.append(ScheduleManager.SLOT_LOAN_DESK_1)
+	var loan_part := loan_desk.status_part()
+	if loan_part != "":
+		parts.append(loan_part)
 	if branch_manager_screen.is_clocked_in():
 		parts.append("Branch Manager office · vault %s" % ("reconciled" if branch_manager_screen.is_vault_reconciled() else "not reconciled yet"))
 	if parts.is_empty():
@@ -1175,21 +1173,16 @@ func _on_customer_abandoned(customer: CustomerNPC) -> void:
 	)
 
 ## Guarded against re-entry the same way _on_teller_desk_interacted() is —
-## see that function's doc comment. Before the Loan Officer unlock the desk
-## does nothing (its prompt already says what unlocks it); a Branch Manager
-## can't work it either, but gets the staffed-desk notice.
+## see that function's doc comment. A Branch Manager can't work the desk but
+## gets the staffed-desk notice; otherwise LoanDeskController.open_desk()
+## (nothing before the Loan Officer unlock).
 func _on_loan_officer_desk_interacted() -> void:
 	if loan_officer_screen.visible:
 		return
 	if XPManager.is_branch_manager_unlocked:
 		_show_desk_notice(ScheduleManager.SLOT_LOAN_DESK_1, LOAN_DESK_STAFFED_TEXT)
 		return
-	if not XPManager.is_loan_officer_unlocked:
-		return
-	loan_officer_screen.show_screen()
-
-func _on_loan_officer_unlocked() -> void:
-	hud.show_hint_once(HintManager.Hint.LOAN_OFFICER_UNLOCKED)
+	loan_desk.open_desk()
 
 ## `template` (one %s) filled with whoever is assigned to `slot_name`, or
 ## UNASSIGNED_DESK_TEXT.

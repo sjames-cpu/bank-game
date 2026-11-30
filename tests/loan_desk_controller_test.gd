@@ -2,14 +2,16 @@ extends "res://tests/support/loan/loan_suite.gd"
 
 ## The Loan desk's wiring in the room (a characterization test, written before
 ## the desk-code extraction moves it out of teller_room.gd into
-## LoanDeskController; DESK_CODE_MAP.md). Only the room's names are used, so
-## the same checks hold before and after the move:
+## LoanDeskController; DESK_CODE_MAP.md). These use only the room's names, so
+## they held before the move and still hold after it:
 ## - every loan desk has its applicant seat, a child of the room on the Staff
 ##   layer, held by that desk's worker, and every worker is taking walk-ins;
 ## - the time slots' LoanSlotAdapter holds Loan Desk 1's seat, so the seats
 ##   exist before SlotWiring places the adapters;
 ## - the desk opens only once Loan Officer is unlocked;
 ## - the prompt walks through Clock in, Review applications and Clock out.
+## Added with the move: the room's LoanDeskController, and the stand-ins
+## (loan_seats, player_loan_seat(), loan_needs_player()) forwarding to it.
 
 const SEAT_NAMES: Dictionary[String, String] = {
 	"Loan Desk 1": "SeatLoanDesk1",
@@ -71,3 +73,15 @@ func test_the_prompt_from_clock_in_to_clock_out() -> void:
 	assert_int(lo.applications_left()).is_equal(0)
 	assert_str(prompt()).is_equal("E — Clock out (Loan Desk 1)")
 	assert_str(room.describe_shift_status()).is_equal("On shift — Loan Desk 1")
+
+# --- after the move: the controller and the room's stand-ins -------------------------------
+
+func test_the_room_has_its_loan_desk_controller() -> void:
+	var controller: LoanDeskController = room.get_node("LoanDeskController")
+	assert_object(room.loan_desk).is_same(controller)
+	assert_object(controller.room).is_same(room)
+
+func test_the_stand_ins_forward_to_the_controller() -> void:
+	assert_object(room.player_loan_seat()).is_same(room.loan_desk.player_seat())
+	assert_dict(room.loan_seats).is_same(room.loan_desk.seats)
+	assert_bool(room.loan_needs_player()).is_equal(room.loan_desk.needs_player())
