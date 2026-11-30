@@ -1,9 +1,31 @@
 # Desk-code map: `scripts/world/teller_room.gd`
 
-**Step 1 of the desk-code extraction. Read-only map. Do not commit this file.**
+**The plan for the desk-code extraction.** Made as a read-only map (step 1), now kept up to date as the work is done.
 
 - Inspected commit: **`caae289`** (`main`, "Merge loan/multi-day-applications"), on 2026-11-20.
 - `teller_room.gd` at that commit: **1,343 lines** (not 1,189: see "Surprises" just below).
+
+## Status (updated 2026-12-01)
+
+| Half | State | Where |
+|---|---|---|
+| **Loan** | **Done** (session 1, a pure move, straight to `main`) | `scripts/roles/loan/loan_desk_controller.gd` (`LoanDeskController`) |
+| **Teller** | Not started (next session) | `scripts/roles/teller/teller_desk_controller.gd` (planned) |
+
+**Re-checked before the Loan move:** `main` had moved on to `c5421c7` (James's loan closing step). `teller_room.gd` was unchanged (`git diff caae289 c5421c7` empty), so every line number below still held. The closing step added no room code: a due closing reaches the desk through the same walk-in and review hooks (`LoanDeskManager.current_player_application()` puts it first; the review screen emits the same `application_shown` and `decision_recorded`), so it moved with them.
+
+**What moved (Loan half), in three commits, then a fourth for the docs (CLAUDE.md and this file):**
+1. `c4303f8`: tests first, passing on the old code: `tests/teller_clock_out_order_test.gd` (risk 1 below: the teller clock-out listeners in order, and a real clock-out's save behaviour) and `tests/loan_desk_controller_test.gd` (the seats, the slot adapter's seat, the unlock gate, the prompt from Clock in to Clock out).
+2. `05d44ef`: the seats (`loan_seats`, the seat loop), `player_loan_seat()`, `_update_player_walk_in()` and the review hooks → `seats`, `setup()`, `player_seat()`, `update_walk_in()`, `_on_loan_application_shown()`, `_on_loan_decision_recorded()`.
+3. `1df885f`: the unlock check and `show_screen()` → `open_desk()`; `_on_loan_officer_unlocked()` and its connection → the controller; `loan_needs_player()` → `needs_player()`; the Loan branch of the prompt → `prompt_text(key)`; the Loan part of the HUD line → `status_part()`.
+
+**What stayed in the room:** Loan Desk 1's re-entry guard and Branch Manager gate (`_on_loan_officer_desk_interacted()`, which then calls `loan_desk.open_desk()`), the Branch Manager prompt branch and `LOAN_DESK_STAFFED_TEXT`, the loan desk workers, `_on_player_clocked_in/out`, the cover teller and the vault door (the MIXED items), and the node references.
+
+**Stand-ins** (each marked "Stand-in: forwards to LoanDeskController. Remove in a later cleanup."): `loan_seats`, `player_loan_seat()`, `loan_needs_player()`. No existing test changed.
+
+**Behaviour kept identical:** the controller is created where the seat loop was (before `SlotWiring.install()`); the seats are still the room's children with the same names; the room's `_process()` still runs the walk-in first (the controller has no `_process()`); no numbers changed.
+
+**`teller_room.gd` now: 1,307 lines** (1,343 before).
 
 ---
 
@@ -371,14 +393,28 @@ Every commit: full `./run_tests.sh` (`== ALL PASSED`) before committing, then ch
 
 ---
 
-## Notes for the next session
+## Notes for the next session (the Teller half)
 
-- Start from `main` at or after **`caae289`**. Re-check `wc -l scripts/world/teller_room.gd` and `git log -- scripts/world/teller_room.gd`, because James's visual work has changed this file twice in a week. If it moved, re-check the line numbers above.
-- Send the heads-up to James first (the room is shared, and the Loan file goes in his folder).
-- Create each controller in the room's `_ready()` **before** `SlotWiring.install(self)` (SlotWiring reads the seat).
-- Keep `_process()` order identical: the walk-in first.
-- Keep the teller clock-out connection order identical, with the save last (risk 1). Add a test for it.
+- **Line numbers have moved.** The Loan move took `teller_room.gd` from 1,343 to 1,307 lines, so the Teller line numbers in sections 1, 3 and 5 are now off by up to about 40. Re-find each piece by name (`grep -n`) before moving it. Also re-check `git log -- scripts/world/teller_room.gd` for anyone else's changes since.
+- **Decide first** (left open on purpose): Q6 `PLAYER_TELLER_WINDOW` (room or Teller controller), Q8 `staff_window_pressure()` (suggested: stays in the room), Q10 the vault door and `vault_attention()` reading the teller screen directly (suggested: keep it).
+- **The room's clock-out save listener appears to always be refused during play.** `_on_shift_completed` (connected last of the room's five to the teller screen's `shift_clocked_out`) calls `save_career()`, but with time slots a teller only clocks out at Closing, before the day has ended, and `SlotSavePolicy` (decision 8) allows saves only at a day's start or once it has ended. End of Day does the real save. `tests/teller_clock_out_order_test.gd` and `tests/slot_saves_test.gd` (`test_the_closing_clock_out_does_not_save_but_end_of_day_does`) both show it. Decide in the Teller session whether to remove that listener or keep it, and why (it still counts the shift, `BusinessDay.note_shift_completed()`, so removing it is more than removing a save). It was not changed in the Loan session.
+- **`tests/teller_clock_out_order_test.gd` names the room as the listener** for `_on_teller_shift_clocked_out` and `_on_shift_completed`. When the teller wiring moves into `TellerDeskController`, those listeners' object changes from the room to the controller, so this test's expected list must change with the move (the order must not). That's a test change: agree it before the session starts.
+- Create `TellerDeskController` in the room's `_ready()` where the teller wiring is now, connecting `shift_clocked_out` **in the same order** (risk 1); `SlotWiring.install(self)` must still come after it.
+- Stand-ins as for the Loan half, marked "# Stand-in: forwards to TellerDeskController. Remove in a later cleanup." Known test uses: `_on_teller_desk_interacted()` (stays as the gate), `customers_still_to_arrive()` (1 test), `_on_teller_screen_closed()` (1 test), `_customer_being_served` (2 tests read it: a stand-in property, or a test change to agree).
+- Abandonment penalties: still in the room as constants; moving them to `TellerConfig` is a change, not a move (risk 4). Not touched in the Loan session.
+- Fix the stale "Placed in the room by teller_room.gd" comment in `TellerSlotAdapter`.
 - Commit `.uid` files with each new script (`*.gd.uid` is tracked).
-- The full `./run_tests.sh` takes about 7–8 minutes now (~780 tests). Run it before every commit.
-- Update CLAUDE.md in the same commits (the room, Teller and Loan sections), and fix the stale "Placed in the room by teller_room.gd" comment in `TellerSlotAdapter`.
-- This file (`DESK_CODE_MAP.md`) is untracked. Don't `git add -A` it by accident.
+- The full `./run_tests.sh` takes about 8.5 minutes now (~1,030 tests). Run it before every commit.
+- Update CLAUDE.md (the room's "Desk controllers" bullet, and the Teller section) and this file's Status section in the same session.
+
+**Tunables:** none added or changed in the Loan session.
+
+**Playtesting the Loan desk** (to confirm nothing changed; F2 unlocks Loan Officer in a debug build):
+1. Before the unlock, stand at Loan Desk 1: the prompt says "Loan Desk 1 — unlocks at 500 XP and 40 Reputation", and E does nothing.
+2. Press F2: the "Loan Officer unlocked" hint appears once.
+3. At Opening, E at Loan Desk 1: the Loan Officer screen opens; clock in. The prompt says "E — Clock in" before and "E — Review applications" once a work slot starts; the HUD says "On shift — Loan Desk 1"; Loan Desk 1's staff member walks to the break room and the cover teller walks to your teller window.
+4. In the 9 AM slot an applicant walks in from the doormat and sits at Loan Desk 1; the document marker shows over the desk once they're seated.
+5. Open the review while they're still walking: they're seated at once. Decide: they react and walk out, and the slot ends.
+6. Go home at the card: at Closing the prompt says "E — Clock out (Loan Desk 1)"; clock out, and the staff member walks back.
+7. Loan Desks 2 and 3 keep taking and deciding their own walk-ins throughout.
+8. On a later Loan Officer day with a closing due, the closing's applicant walks in first ("I'm here to sign for my loan.").
