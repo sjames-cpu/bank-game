@@ -159,3 +159,36 @@ const CLOSING_STOP_CLEAN_SCORE: int = -3
 ## the unverified odds).
 const CLOSING_FUND_PROBLEM_SCORE: int = -10
 const CLOSING_FUND_PROBLEM_REPUTATION: int = -2
+# --- loan servicing (LoanServicing): late and defaulting loans the player can act on --------
+## Whether servicing is on in the game. Off while it is built (part 4 turns it
+## on): only tests read it so far. A static variable so tests can turn it on, put
+## back to this default by the loan test suite after every test.
+const SERVICING_ENABLED_DEFAULT: bool = false
+static var servicing_enabled: bool = SERVICING_ENABLED_DEFAULT
+## Of the loans that would default, the share that is a temporary hardship (a
+## payment plan can save it) rather than a borrower who cannot pay, by the loan's
+## risk tier, and for any loan made on documents that didn't check out.
+const HARDSHIP_SHARE: Dictionary = {
+	LoanApplication.RiskTier.LOW: 0.50,
+	LoanApplication.RiskTier.MEDIUM: 0.40,
+	LoanApplication.RiskTier.HIGH: 0.30,
+}
+const HARDSHIP_SHARE_UNVERIFIED: float = 0.10
+## How often what contacting the borrower turns up points at the real cause;
+## otherwise it reads like one of the other two.
+const CONTACT_ACCURACY: float = 0.75
+## The actions the player may take across all cases in one business day.
+const SERVICING_DAILY_CAP: int = 2
+## The first day a case can be acted on is this many business days after the
+## late notice, the last this many before the day its outcome is settled.
+const SERVICING_FIRST_DAY_AFTER_NOTICE: int = 1
+const SERVICING_LAST_DAYS_BEFORE_SETTLED: int = 1
+## A payment plan gives up this share of the loan (as written-off loss).
+const PLAN_CONCESSION_SHARE: float = 0.04
+## Referring to the bank's recovery team recovers this share of the loss.
+const COLLECTIONS_RECOVERY_SHARE: float = 0.25
+## Score for each action by what the cause turned out to be (0 when not listed).
+const REMINDER_FORGOT_SCORE: int = 2
+const PLAN_RESCUE_SCORE: int = 6
+const COLLECTIONS_RIGHT_SCORE: int = 6
+const COLLECTIONS_WRONG_SCORE: int = -4

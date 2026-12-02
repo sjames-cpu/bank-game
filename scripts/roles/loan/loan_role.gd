@@ -22,6 +22,10 @@ const PIPELINE_KEY: String = "file_pipeline"
 ## only once a closing has existed, in the same way.
 const CLOSINGS_KEY: String = "closings"
 
+## The servicing actions the player has taken on late loans (`servicing`,
+## LoanServicing) are saved under SERVICING_KEY, only while there are any.
+const SERVICING_KEY: String = "servicing"
+
 ## Free-form saved data for the Loan Officer role.
 var section: Dictionary = {}
 
@@ -30,6 +34,10 @@ var pipeline: LoanPipeline = LoanPipeline.new()
 
 ## The approved loans waiting for their closing day.
 var closings: LoanClosings = LoanClosings.new()
+
+## The player's servicing actions on late loans (loan servicing, part 1: the
+## records only, nothing is applied to a loan yet).
+var servicing: LoanServicing = LoanServicing.new()
 
 ## The role the player chose on each business day (day number to
 ## PlayerShift.Role), noted as the day's slots start (LoanSlotAdapter). The
@@ -64,6 +72,7 @@ func _exit_tree() -> void:
 func _on_promoted() -> void:
 	pipeline.pass_to_staff(GameClock.day)
 	LoanBookManager.pass_closings_to_staff()
+	servicing.clear()
 	role_days.clear()
 
 ## Demoted back to Loan Officer: the pipeline was emptied at the promotion,
@@ -72,12 +81,14 @@ func _on_promoted() -> void:
 func _on_demoted() -> void:
 	pipeline.close_all()
 	closings.close_all()
+	servicing.clear()
 	role_days.clear()
 
 func reset() -> void:
 	section = {}
 	pipeline = LoanPipeline.new()
 	closings = LoanClosings.new()
+	servicing = LoanServicing.new()
 	role_days = {}
 
 ## Notes that the player's role on `day` is `role` (NONE is ignored: nothing
@@ -105,6 +116,8 @@ func save_data() -> Dictionary:
 		data[PIPELINE_KEY] = pipeline.save_data()
 	if closings.has_data():
 		data[CLOSINGS_KEY] = closings.save_data()
+	if servicing.has_data():
+		data[SERVICING_KEY] = servicing.save_data()
 	# The roles matter only while a file or a closing is open.
 	if not (pipeline.is_empty() and closings.is_empty()) and not role_days.is_empty():
 		var roles := {}
@@ -118,6 +131,9 @@ func load_data(data: Dictionary) -> void:
 	section.erase(PIPELINE_KEY)
 	section.erase(ROLES_KEY)
 	section.erase(CLOSINGS_KEY)
+	section.erase(SERVICING_KEY)
+	servicing = LoanServicing.new()
+	servicing.load_data(SaveGame.dict_of(data, SERVICING_KEY))
 	closings = LoanClosings.new()
 	closings.load_data(SaveGame.dict_of(data, CLOSINGS_KEY))
 	pipeline = LoanPipeline.new()
