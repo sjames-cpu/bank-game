@@ -20,4 +20,5 @@ func before_test() -> void:
 
 func after_test() -> void:
 	LoanConfig.closings_enabled = LoanConfig.CLOSINGS_ENABLED_DEFAULT
+	LoanConfig.servicing_enabled = LoanConfig.SERVICING_ENABLED_DEFAULT
 	await super()
