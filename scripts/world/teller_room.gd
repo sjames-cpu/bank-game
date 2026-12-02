@@ -668,9 +668,6 @@ func _on_camera_zoom_changed(zoom: float) -> void:
 
 # Attention markers: a place needs the player.
 
-func teller_needs_player() -> bool:
-	return teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN and not customer_queue.queue.is_empty()
-
 # Stand-in: forwards to LoanDeskController. Remove in a later cleanup.
 func loan_needs_player() -> bool:
 	return loan_desk.needs_player()
@@ -705,7 +702,7 @@ func update_use_glows() -> void:
 	use_glows[&"vault"].set_wanted(vault_in_use())
 
 func _update_attention_markers() -> void:
-	attention_markers[&"teller"].set_active(teller_needs_player())
+	attention_markers[&"teller"].set_active(teller_desk_controller.needs_player())
 	attention_markers[&"loan"].set_active(loan_needs_player())
 	attention_markers[&"manager"].set_active(manager_needs_player())
 	var vault_icon := vault_attention()
@@ -723,10 +720,7 @@ func interaction_prompt_text(desk: Interactable) -> String:
 			return _staffed_desk_text(ScheduleManager.SLOT_TELLER_WINDOW_3, WINDOW_STAFFED_TEXT)
 		if is_window_covered():
 			return WINDOW_COVERED_TEXT % cover_npc.staff.staff_name
-		var teller_action := "Clock in"
-		if teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN:
-			teller_action = "Clock out" if teller_desk_controller.remaining_shift_work() == "" else "Serve customers"
-		return "%s — %s (%s)" % [key, teller_action, PLAYER_TELLER_WINDOW]
+		return teller_desk_controller.prompt_text(key)
 	if desk == loan_officer_desk:
 		if XPManager.is_branch_manager_unlocked:
 			return _staffed_desk_text(ScheduleManager.SLOT_LOAN_DESK_1, LOAN_DESK_STAFFED_TEXT)
@@ -758,13 +752,8 @@ func interaction_prompt_text(desk: Interactable) -> String:
 ## the vault.
 func describe_shift_status() -> String:
 	var parts: PackedStringArray = []
-	if teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN:
-		var teller_part := PLAYER_TELLER_WINDOW
-		# In a work slot the HUD's slot line counts the customers; from
-		# Closing, say who is still waiting to be served.
-		var waiting := customer_queue.queue.size()
-		if BusinessDay.doors_closed() and waiting > 0:
-			teller_part += " · %d customer%s still waiting" % [waiting, "" if waiting == 1 else "s"]
+	var teller_part := teller_desk_controller.status_part()
+	if teller_part != "":
 		parts.append(teller_part)
 	var loan_part := loan_desk.status_part()
 	if loan_part != "":

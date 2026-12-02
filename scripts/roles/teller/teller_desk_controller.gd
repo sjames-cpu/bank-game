@@ -5,7 +5,8 @@ class_name TellerDeskController
 ## (the desk-code extraction, DESK_CODE_MAP.md): opening the Player Teller
 ## Window with the customer at the front of the line, the serving flow and
 ## the farewells, the Teller's hints, the clock-out check, the clock-in and
-## clock-out wiring, and a customer giving up in the player's line.
+## clock-out wiring, a customer giving up in the player's line, and the
+## Teller parts of the room's marker, "E — …" prompt and HUD shift line.
 ##
 ## The room creates it in _ready() the way it creates its other helpers (a
 ## name, `room`, add_child, then setup()), where the teller wiring has always
@@ -158,6 +159,31 @@ func _on_teller_screen_closed() -> void:
 		if is_instance_valid(customer):
 			room.customer_queue.send_customer_off(customer)
 	_customers_awaiting_farewell.clear()
+
+## The marker over the Player Teller Window: someone waits in the player's
+## line on shift.
+func needs_player() -> bool:
+	return room.teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN and not room.customer_queue.queue.is_empty()
+
+## The Player Teller Window's prompt past the room's promotion and
+## cover-teller branches (`key`: the interact key's name).
+func prompt_text(key: String) -> String:
+	var teller_action := "Clock in"
+	if room.teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN:
+		teller_action = "Clock out" if remaining_shift_work() == "" else "Serve customers"
+	return "%s — %s (%s)" % [key, teller_action, TellerRoom.PLAYER_TELLER_WINDOW]
+
+## The Teller part of the HUD's shift line, or "" off shift there.
+func status_part() -> String:
+	if room.teller_screen.shift_state != TellerScreen.ShiftState.CLOCKED_IN:
+		return ""
+	var teller_part := TellerRoom.PLAYER_TELLER_WINDOW
+	# In a work slot the HUD's slot line counts the customers; from
+	# Closing, say who is still waiting to be served.
+	var waiting := room.customer_queue.queue.size()
+	if BusinessDay.doors_closed() and waiting > 0:
+		teller_part += " · %d customer%s still waiting" % [waiting, "" if waiting == 1 else "s"]
+	return teller_part
 
 ## First-customer hint: only for a regular customer at the desk (a complaint
 ## customer has no request to complete).

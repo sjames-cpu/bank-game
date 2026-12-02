@@ -11,6 +11,10 @@ extends "res://tests/support/teller/teller_suite.gd"
 ## - the teller marker shows while someone waits in the line on shift;
 ## - the clock-out check (the screen's remaining_shift_work) refuses before
 ##   Closing, then names who is still waiting.
+## Added with the move: the listeners TellerDeskController.setup() connects,
+## the room's TellerDeskController, and the stand-ins
+## (_customer_being_served, customers_still_to_arrive(),
+## _on_teller_screen_closed()) forwarding to it.
 
 func prompt() -> String:
 	return room.interaction_prompt_text(room.teller_desk)
@@ -137,3 +141,27 @@ func test_the_serving_and_abandonment_signals_reach_the_controller_alone() -> vo
 	assert_array(listeners(cq.customer_abandoned)).is_equal([[controller, &"_on_customer_abandoned"]])
 	assert_object(ts.remaining_shift_work.get_object()).is_same(controller)
 	assert_str(ts.remaining_shift_work.get_method()).is_equal("remaining_shift_work")
+
+# --- after the move: the controller and the room's stand-ins -------------------------------
+
+func test_the_room_has_its_teller_desk_controller() -> void:
+	var controller: TellerDeskController = room.get_node("TellerDeskController")
+	assert_object(room.teller_desk_controller).is_same(controller)
+	assert_object(controller.room).is_same(room)
+
+func test_the_stand_ins_forward_to_the_controller() -> void:
+	clock_in()
+	var customer := spawn()
+	open_desk()
+	assert_object(room.teller_desk_controller.customer_being_served).is_same(customer)
+	assert_object(room._customer_being_served).is_same(room.teller_desk_controller.customer_being_served)
+	assert_int(room.customers_still_to_arrive()).is_equal(room.teller_desk_controller.customers_still_to_arrive())
+	# _on_teller_screen_closed(): the served customer's farewell plays once
+	# the screen closes, through the stand-in as through the controller.
+	# Served by hand (a deposit needs no ID) so the screen stays open.
+	deposit(customer.intent_amount_cents / 100.0)
+	complete()
+	assert_bool(room.teller_desk_controller._customers_awaiting_farewell.has(customer)).is_true()
+	room._on_teller_screen_closed()
+	assert_bool(room.teller_desk_controller._customers_awaiting_farewell.is_empty()).is_true()
+	close_desk()
