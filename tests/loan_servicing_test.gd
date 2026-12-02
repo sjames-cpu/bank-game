@@ -23,6 +23,8 @@ const CAUSES: Array[LoanServicing.Cause] = [LoanServicing.Cause.FORGOT, LoanServ
 func before_test() -> void:
 	await super()
 	LoanDeskManager.career_seed = SEED
+	# Servicing is a Loan Officer's (the model refuses anyone else).
+	PlayerShift.role_today = PlayerShift.Role.LOAN_OFFICER
 
 # --- helpers -------------------------------------------------------------------
 
@@ -707,6 +709,7 @@ func test_records_survive_a_save_and_a_load() -> void:
 	CareerReset.reset_all()
 	assert_bool(LoanRole.servicing.has_data()).is_false()
 	SaveGame.restore(career)
+	PlayerShift.role_today = PlayerShift.Role.LOAN_OFFICER
 	assert_int(LoanRole.servicing.records.size()).is_equal(3)
 	var expected_actions: Array[int] = [LoanServicing.Action.CONTACT, LoanServicing.Action.COLLECTIONS, LoanServicing.Action.PAYMENT_PLAN]
 	var expected_days: Array[int] = [5, 5, 6]

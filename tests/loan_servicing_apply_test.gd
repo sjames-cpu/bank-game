@@ -35,6 +35,7 @@ func before_test() -> void:
 	await super()
 	LoanDeskManager.career_seed = SEED
 	LoanConfig.servicing_enabled = true
+	PlayerShift.role_today = PlayerShift.Role.LOAN_OFFICER
 
 # --- helpers -------------------------------------------------------------------
 
@@ -45,6 +46,7 @@ func reset_scenario() -> void:
 	BusinessDay.stats_day = 1
 	GameClock.day = 1
 	LoanConfig.servicing_enabled = true
+	PlayerShift.role_today = PlayerShift.Role.LOAN_OFFICER
 	# No Loan Portfolio Report in these scenarios (one comes every 20 days).
 	LoanBookManager.period_first_day = 100000
 
@@ -468,6 +470,7 @@ func test_quitting_mid_day_and_replaying_gives_the_same_results_and_scores_once(
 	CareerReset.reset_all()
 	SaveGame.restore(start_of_day)
 	LoanConfig.servicing_enabled = true
+	PlayerShift.role_today = PlayerShift.Role.LOAN_OFFICER
 	var replayed: BookedLoan = LoanServicing.loan_for(loan.loan_id)
 	assert_object(replayed).is_not_null()
 	# Nothing of the quit day came back: no record, the loan as it was.
