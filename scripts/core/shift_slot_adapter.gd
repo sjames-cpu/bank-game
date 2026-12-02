@@ -44,7 +44,7 @@ func _exit_tree() -> void:
 
 ## "" when the player may clock out now; otherwise why not. Static, so every
 ## desk's clock-out reads the same check (the teller's through
-## teller_room._describe_remaining_shift_work(), the Loan Officer's and the
+## TellerDeskController.remaining_shift_work(), the Loan Officer's and the
 ## Branch Manager's in their own screens).
 static func clock_out_refusal() -> String:
 	if not DayFlow.is_running():

@@ -5,12 +5,12 @@
 - Inspected commit: **`caae289`** (`main`, "Merge loan/multi-day-applications"), on 2026-11-20.
 - `teller_room.gd` at that commit: **1,343 lines** (not 1,189: see "Surprises" just below).
 
-## Status (updated 2026-12-01)
+## Status (updated 2026-12-02)
 
 | Half | State | Where |
 |---|---|---|
 | **Loan** | **Done** (session 1, a pure move, straight to `main`) | `scripts/roles/loan/loan_desk_controller.gd` (`LoanDeskController`) |
-| **Teller** | Not started (next session) | `scripts/roles/teller/teller_desk_controller.gd` (planned) |
+| **Teller** | **Done** (session 2, a pure move, straight to `main`) | `scripts/roles/teller/teller_desk_controller.gd` (`TellerDeskController`) |
 
 **Re-checked before the Loan move:** `main` had moved on to `c5421c7` (James's loan closing step). `teller_room.gd` was unchanged (`git diff caae289 c5421c7` empty), so every line number below still held. The closing step added no room code: a due closing reaches the desk through the same walk-in and review hooks (`LoanDeskManager.current_player_application()` puts it first; the review screen emits the same `application_shown` and `decision_recorded`), so it moved with them.
 
@@ -25,7 +25,29 @@
 
 **Behaviour kept identical:** the controller is created where the seat loop was (before `SlotWiring.install()`); the seats are still the room's children with the same names; the room's `_process()` still runs the walk-in first (the controller has no `_process()`); no numbers changed.
 
-**`teller_room.gd` now: 1,307 lines** (1,343 before).
+**`teller_room.gd` after the Loan half: 1,307 lines** (1,343 before).
+
+### The Teller half (session 2)
+
+**Re-checked before the Teller move:** `main` was at `7afaf7e`; nobody had changed `teller_room.gd` since `1df885f` (`git log 1df885f..HEAD -- scripts/world/teller_room.gd` empty). Every Teller piece was where this map said, about 36 lines earlier.
+
+**Decisions taken before it started:** Q6 `PLAYER_TELLER_WINDOW` stays in the room (the controller reads `TellerRoom.PLAYER_TELLER_WINDOW`); Q8 `staff_window_pressure()` stays in the room; Q10 the vault door and `vault_attention()` keep reading `teller_screen` directly; the room's `_on_shift_completed` stays, unchanged (risk 1's save; the controller connects it in its old place); the abandonment penalties move with `_on_customer_abandoned` as constants, same values (not into `TellerConfig`, risk 4).
+
+**What moved, in four commits, then a fifth for the docs:**
+1. `3b98044`: tests first, passing on the old code: `tests/teller_desk_controller_test.gd` (opening the desk with a customer in front, the prompt from Clock in to Clock out, the HUD shift line, the teller marker, the clock-out check's refusal text).
+2. `c36f8ec`: `TellerDeskController` created where the teller wiring was, before `SlotWiring.install()`; the five serving connections, the serving handlers, `_serve_current_customer()`, `_on_teller_screen_closed()`, `_customers_awaiting_farewell`, `_customer_being_served` → `customer_being_served`, `_hint_first_customer()`, and the open part of `_on_teller_desk_interacted()` → `open_desk()`.
+3. `1f57b91`: the rest of the teller wiring, in the room's order (the two hints, `remaining_shift_work`, the clock-in and clock-out listeners, `customer_abandoned`); `_describe_remaining_shift_work()` → `remaining_shift_work()`; `_on_teller_shift_clocked_out()`; `_on_customer_abandoned()` with `ABANDONMENT_SCORE_PENALTY` and `ABANDONMENT_REPUTATION_PENALTY`; `customers_still_to_arrive()`. The agreed edit to `teller_clock_out_order_test.gd` (the second listener is the controller; count and order unchanged) and listener checks in the new test file.
+4. `43141d3`: `teller_needs_player()` → `needs_player()`; the Teller branch of the prompt → `prompt_text(key)`; the Teller part of the HUD line → `status_part()`; checks that the controller exists and the stand-ins hand back its objects.
+
+**The listeners, unchanged:** the teller screen's `shift_clocked_out` reaches the line's `end_shift`, the controller's `_on_teller_shift_clocked_out`, `XPManager.end_player_shift`, `InterviewManager.end_teller_shift`, the room's `_on_shift_completed`, then SlotWiring's `PlayerShift.report_clock_out`; `shift_clocked_in` reaches the line's `start_shift`, `XPManager.begin_player_shift`, `InterviewManager.begin_teller_shift`, then SlotWiring's. The two hints are on `ending_count_started` and `drawer_went_over_limit` (not the clock signals), each that signal's only listener. Both test files check all of it.
+
+**What stayed in the room:** `_on_teller_desk_interacted()` (the re-entry guard, the promotion notice and the cover-teller notice, then `open_desk()`), the prompt's promotion and cover branches, `PLAYER_TELLER_WINDOW`, `staff_window_pressure()` and the line that hands it to `customer_queue.arrival_pressure`, `_on_shift_completed()`, the vault door, `vault_attention()`, `is_player_on_shift()`, the cover teller, `_on_player_clocked_in/out`, the loan desk workers, and the node references.
+
+**Stand-ins** (each marked "Stand-in: forwards to TellerDeskController. Remove in a later cleanup."): `_customer_being_served` (read-only; only tests read it, so its unused-variable warning is switched off on that line), `customers_still_to_arrive()`, `_on_teller_screen_closed()`. No stand-in for `teller_needs_player()`, `_describe_remaining_shift_work()` or the abandonment constants: nothing outside the room used them.
+
+**Existing tests changed:** only `teller_clock_out_order_test.gd`'s expected second listener (room → controller), with its header comment saying so.
+
+**`teller_room.gd` now: 1,132 lines** (1,307 before the Teller half, 1,343 before both).
 
 ---
 
@@ -393,21 +415,16 @@ Every commit: full `./run_tests.sh` (`== ALL PASSED`) before committing, then ch
 
 ---
 
-## Notes for the next session (the Teller half)
+## Notes for the next session
 
-- **Line numbers have moved.** The Loan move took `teller_room.gd` from 1,343 to 1,307 lines, so the Teller line numbers in sections 1, 3 and 5 are now off by up to about 40. Re-find each piece by name (`grep -n`) before moving it. Also re-check `git log -- scripts/world/teller_room.gd` for anyone else's changes since.
-- **Decide first** (left open on purpose): Q6 `PLAYER_TELLER_WINDOW` (room or Teller controller), Q8 `staff_window_pressure()` (suggested: stays in the room), Q10 the vault door and `vault_attention()` reading the teller screen directly (suggested: keep it).
-- **The room's clock-out save listener appears to always be refused during play.** `_on_shift_completed` (connected last of the room's five to the teller screen's `shift_clocked_out`) calls `save_career()`, but with time slots a teller only clocks out at Closing, before the day has ended, and `SlotSavePolicy` (decision 8) allows saves only at a day's start or once it has ended. End of Day does the real save. `tests/teller_clock_out_order_test.gd` and `tests/slot_saves_test.gd` (`test_the_closing_clock_out_does_not_save_but_end_of_day_does`) both show it. Decide in the Teller session whether to remove that listener or keep it, and why (it still counts the shift, `BusinessDay.note_shift_completed()`, so removing it is more than removing a save). It was not changed in the Loan session.
-- **`tests/teller_clock_out_order_test.gd` names the room as the listener** for `_on_teller_shift_clocked_out` and `_on_shift_completed`. When the teller wiring moves into `TellerDeskController`, those listeners' object changes from the room to the controller, so this test's expected list must change with the move (the order must not). That's a test change: agree it before the session starts.
-- Create `TellerDeskController` in the room's `_ready()` where the teller wiring is now, connecting `shift_clocked_out` **in the same order** (risk 1); `SlotWiring.install(self)` must still come after it.
-- Stand-ins as for the Loan half, marked "# Stand-in: forwards to TellerDeskController. Remove in a later cleanup." Known test uses: `_on_teller_desk_interacted()` (stays as the gate), `customers_still_to_arrive()` (1 test), `_on_teller_screen_closed()` (1 test), `_customer_being_served` (2 tests read it: a stand-in property, or a test change to agree).
-- Abandonment penalties: still in the room as constants; moving them to `TellerConfig` is a change, not a move (risk 4). Not touched in the Loan session.
-- Fix the stale "Placed in the room by teller_room.gd" comment in `TellerSlotAdapter`.
-- Commit `.uid` files with each new script (`*.gd.uid` is tracked).
-- The full `./run_tests.sh` takes about 8.5 minutes now (~1,030 tests). Run it before every commit.
-- Update CLAUDE.md (the room's "Desk controllers" bullet, and the Teller section) and this file's Status section in the same session.
+The desk-code extraction is finished. What's left is cleanup, each its own small piece of work:
 
-**Tunables:** none added or changed in the Loan session.
+- **Remove the stand-ins**, per role, in their own commits: the Loan ones (`loan_seats`, `player_loan_seat()`, `loan_needs_player()`) by James with his tests pointed at `LoanDeskController`; the Teller ones (`_customer_being_served`, `customers_still_to_arrive()`, `_on_teller_screen_closed()`) by Liam, which means editing `b1_clock_out_test`, `business_day_test` and `world_visuals_test` (shared: a heads-up first). `player_loan_seat()` is also read by SlotWiring.
+- **`_on_shift_completed` (a separate future fix, not part of any move).** It stays in the room, unchanged, and is connected to all three desks' clock-outs (the teller's by `TellerDeskController.setup()`, last of the controller's listeners). With time slots its `save_career()` is always refused at a clock-out (SlotSavePolicy, decision 8: the clock-out is at Closing, before the day has ended), and End of Day does the real save. It also counts the shift (`BusinessDay.note_shift_completed()`), so removing it is more than removing a save. Decide whether to drop the save call, keep the listener for the shift count, and update `teller_clock_out_order_test.gd` and `slot_saves_test.gd` to match: a behaviour change, so its own commit and agreed first.
+- **The abandonment penalties** are constants in `TellerDeskController`; moving them to `TellerConfig` (Phase B rule 4) is a change, not a move.
+- **The room is still about 1,100 lines.** What's left is shared: staff placement, breaks and the cover teller (~210), the vault door and witnesses (~120), the world visuals (~170), End of Day and the day checks, and the long header comment. A later "staff floor" or visuals extraction would be shared work, agreed with James.
+
+**Tunables:** none added or changed in either session.
 
 **Playtesting the Loan desk** (to confirm nothing changed; F2 unlocks Loan Officer in a debug build):
 1. Before the unlock, stand at Loan Desk 1: the prompt says "Loan Desk 1 — unlocks at 500 XP and 40 Reputation", and E does nothing.
@@ -418,3 +435,13 @@ Every commit: full `./run_tests.sh` (`== ALL PASSED`) before committing, then ch
 6. Go home at the card: at Closing the prompt says "E — Clock out (Loan Desk 1)"; clock out, and the staff member walks back.
 7. Loan Desks 2 and 3 keep taking and deciding their own walk-ins throughout.
 8. On a later Loan Officer day with a closing due, the closing's applicant walks in first ("I'm here to sign for my loan.").
+
+**Playtesting a full Teller day** (a new career starts as a Teller):
+1. At Opening, stand at the Player Teller Window: "E — Clock in (Player Teller Window)". Clock in and count the drawer; the HUD says "On shift — Player Teller Window". The prompt now says "E — Serve customers" (the shift runs until Closing).
+2. Continue to 9 AM: two customers come to your line, one by one; the customer marker shows over the window while anyone waits, and the slot line counts them.
+3. E: the screen opens on the front customer ("Serving: …"); the first-customer hint shows the first time (and the ID hint for the first one who needs ID). Serve them correctly: the screen moves straight to the next one, and the served customers say goodbye and walk out only when you close it.
+4. Make a mistake once and close without fixing it: the customer leaves upset. Refuse someone with a bad ID: they leave when the screen closes, and the screen moves on.
+5. Leave a customer waiting until they give up: −3 Score and −2 Reputation, and the shift summary notes it.
+6. If the drawer goes over its limit (about one shift in four): the drawer-limit hint shows once; send the excess at the vault door.
+7. Try to clock out before Closing: "your shift runs until Closing (5 PM)". Go home at the card with a customer still waiting: at Closing the HUD says "· 1 customer still waiting" and clock-out names them. Serve them; the prompt says "E — Clock out"; the closing count shows the first clock-out hint the first time.
+8. Clock out: the End of Day summary follows, and the career saves there. Start the next day and check the save loaded where you left off.

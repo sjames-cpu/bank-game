@@ -62,18 +62,11 @@ class_name TellerRoom
 ## at least XP_UNLOCK_THRESHOLD (500) and Reputation to at least
 ## DEBUG_LOAN_OFFICER_REPUTATION (50), below Branch Manager's 60.
 ##
-## Phase 6a adds the customer queue: TellerScreen's clock-in/clock-out
-## signals start/stop CustomerQueue's spawning, and the desk interaction
-## remembers which customer was at the front of the line when the screen
-## opened (passed to show_screen() so it can display "Serving: X"). That
-## customer is only actually popped from the queue once TellerScreen reports
-## their request done (customer_request_satisfied), or, for a complaint
-## customer, a resolved complaint (complaint_resolved) — not just whenever
-## the screen is closed, since closing without doing anything (checking a
-## balance, clocking in/out) shouldn't silently drop them from the line. The
-## one exception is a customer whose transaction was done wrong and never
-## fixed: closing the screen sends them off upset (customer_left_unfixed).
-## See _on_teller_desk_interacted and TellerDeskController.
+## The Teller desk's own code (the clock-in and clock-out wiring, opening
+## the window on the front customer, the serving flow and farewells, the
+## clock-out check, abandonment and the Teller parts of the marker, prompt
+## and HUD line) is TellerDeskController's (scripts/roles/teller/), created
+## in _ready(). The room keeps the window's gates (_on_teller_desk_interacted()).
 ##
 ## Phase 6f adds the ATM: unlike the three job desks above, it has no
 ## availability gating at all — see _on_atm_interacted() — since it's a
