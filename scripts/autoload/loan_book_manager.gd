@@ -24,6 +24,12 @@ extends Node
 ## Reputation consequence. The same rating is the Regional review's "Lending
 ## quality" area (RegionalManager.note_lending()).
 ##
+## With servicing on (LoanConfig.servicing_enabled, LoanServicing), close_day()
+## first applies the player's servicing actions of the day to their loans (a
+## rescue turns a default into a caught-up loan, collections changes the loss),
+## applies their Score, and adds the day's servicing lines to the summary; the
+## settling below then reads the changed loans as it always does.
+##
 ## Reset with the career (CareerReset) and saved with it (SaveGame).
 
 signal portfolio_reported(result: Dictionary)
@@ -365,6 +371,10 @@ func close_day(day: int) -> void:
 		return
 	last_closed_day = day
 	today_events.clear()
+	# Servicing (LoanServicing, on only while LoanConfig.servicing_enabled): the
+	# day's actions are applied to the loans first, before anything settles.
+	if LoanConfig.servicing_enabled:
+		_apply_servicing(day)
 	var still: Array[BookedLoan] = []
 	for loan in book:
 		if loan.stage == BookedLoan.Stage.BOOKED and loan.outcome != BookedLoan.Outcome.ON_TIME and loan.late_day <= day:
@@ -375,8 +385,24 @@ func close_day(day: int) -> void:
 		else:
 			still.append(loan)
 	book = still
+	if LoanConfig.servicing_enabled:
+		LoanRole.servicing.prune()
 	if is_report_due(day):
 		run_report(day)
+
+## The player's servicing actions of `day` (LoanRole.servicing) applied to their
+## loans (outcome and loss, in the loan's own fields) and their Score applied
+## once, as one amount: the sum of the day's actions, Score only (and the XP a
+## Score point is worth), like a closing's. A Branch Manager has no servicing:
+## the actions are dropped, nothing applies and there is no Score.
+func _apply_servicing(day: int) -> void:
+	if XPManager.is_branch_manager_unlocked:
+		LoanRole.servicing.clear()
+		return
+	var applied := LoanRole.servicing.apply_day(day)
+	var score: int = applied["score"]
+	if score != 0:
+		_apply_closing_points(score, 0)
 
 func _resolve(loan: BookedLoan) -> void:
 	_add("settled_amount", loan.amount, loan.by_player)
@@ -385,7 +411,12 @@ func _resolve(loan: BookedLoan) -> void:
 			_add("on_time", 1.0, loan.by_player)
 		BookedLoan.Outcome.LATE:
 			_add("late", 1.0, loan.by_player)
-			_event("%s: caught up on payments" % loan.label(), loan.by_player)
+			if loan.loss > 0.0:
+				# Caught up under a payment plan that gave up part of the loan.
+				_add("losses", loan.loss, loan.by_player)
+				_event("%s: caught up on payments (%s given up under the payment plan)" % [loan.label(), LoanApplication.dollars(loan.loss)], loan.by_player)
+			else:
+				_event("%s: caught up on payments" % loan.label(), loan.by_player)
 		BookedLoan.Outcome.DEFAULT:
 			_add("defaulted", 1.0, loan.by_player)
 			if not loan.documents_ok:
@@ -411,6 +442,7 @@ func summary_lines(whole_branch: bool) -> PackedStringArray:
 			shown.append(text + (" (yours)" if by_player and whole_branch else ""))
 	var lines: PackedStringArray = LoanRole.pipeline.summary_lines(GameClock.day)
 	lines.append_array(LoanRole.closings.summary_lines(GameClock.day))
+	lines.append_array(LoanRole.servicing.summary_lines(GameClock.day))
 	for i in mini(shown.size(), MAX_EVENT_LINES):
 		lines.append(shown[i])
 	if shown.size() > MAX_EVENT_LINES:
