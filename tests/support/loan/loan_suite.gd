@@ -17,6 +17,9 @@ func loan_slot_adapter() -> LoanSlotAdapter:
 func before_test() -> void:
 	await super()
 	LoanConfig.closings_enabled = false
+	# Loan servicing is off for the loan tests too, unless a test turns it on
+	# (the game's default is on: loan_servicing_final_test runs with that).
+	LoanConfig.servicing_enabled = false
 
 func after_test() -> void:
 	LoanConfig.closings_enabled = LoanConfig.CLOSINGS_ENABLED_DEFAULT

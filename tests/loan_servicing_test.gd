@@ -87,10 +87,12 @@ func same_loan_fields(booked: BookedLoan, natural: BookedLoan) -> bool:
 
 # --- the switch -----------------------------------------------------------------
 
-func test_servicing_is_off_by_default_and_nothing_reads_it_yet() -> void:
-	assert_bool(LoanConfig.SERVICING_ENABLED_DEFAULT).is_false()
+func test_the_switch_is_on_in_the_game_and_off_for_the_loan_tests() -> void:
+	# The game's default is on (loan_servicing_final_test runs with it); the loan
+	# suite starts each test with it off, so the older loan tests behave as before.
+	assert_bool(LoanConfig.SERVICING_ENABLED_DEFAULT).is_true()
 	assert_bool(LoanConfig.servicing_enabled).is_false()
-	# Turned on, a loan books the same: nothing in the game reads the switch in part 1.
+	# Booking a loan is the same either way: the switch only matters at End of Day.
 	var off := LoanBookManager.book_loan("Same", "Auto", 12000.0, LoanApplication.RiskTier.MEDIUM, true, true, "You")
 	LoanConfig.servicing_enabled = true
 	LoanBookManager.next_loan_id = off.loan_id
