@@ -268,8 +268,8 @@ func test_the_cause_and_hint_are_the_same_after_a_reload_and_a_reseeded_global_g
 
 # --- the hint --------------------------------------------------------------------------
 
-func test_the_hint_is_right_three_times_in_four_and_otherwise_reads_like_another_cause() -> void:
-	assert_float(LoanConfig.CONTACT_ACCURACY).is_equal(0.75)
+func test_the_hint_is_right_85_times_in_100_and_otherwise_reads_like_another_cause() -> void:
+	assert_float(LoanConfig.CONTACT_ACCURACY).is_equal(0.85)
 	var cases_seen := 0
 	var accurate := 0
 	var wrong_shown := {LoanServicing.Cause.FORGOT: 0, LoanServicing.Cause.HARDSHIP: 0, LoanServicing.Cause.CANNOT_PAY: 0}
@@ -299,7 +299,7 @@ func test_the_hint_is_right_three_times_in_four_and_otherwise_reads_like_another
 	assert_int(cases_seen).is_greater(4000)
 	var rate := float(accurate) / float(cases_seen)
 	print("servicing: contact hint accuracy %.3f over %d cases" % [rate, cases_seen])
-	assert_float(rate).override_failure_message("accuracy %.3f over %d" % [rate, cases_seen]).is_between(0.72, 0.78)
+	assert_float(rate).override_failure_message("accuracy %.3f over %d" % [rate, cases_seen]).is_between(0.82, 0.88)
 	# A wrong hint can come from either of the other causes, for every cause.
 	for cause: int in wrong_shown:
 		assert_int(wrong_shown[cause]).is_greater(100)
@@ -342,7 +342,7 @@ func test_every_row_of_the_effects_table() -> void:
 	assert_array(result_row(forgot, [] as Array[int])).is_equal([late, 0.0, 0])
 	assert_array(result_row(forgot, contact)).is_equal([late, 0.0, 0])
 	assert_array(result_row(forgot, remind)).is_equal([late, 0.0, 2])
-	assert_array(result_row(forgot, plan)).is_equal([late, 800.0, 0])
+	assert_array(result_row(forgot, plan)).is_equal([late, 800.0, -2])
 	assert_array(result_row(forgot, collections)).is_equal([default, 6900.0, -4])
 	# HARDSHIP: natural DEFAULT losing $9,200. A plan rescues it (ends LATE, loss only the 4%).
 	var hardship := case_with_cause(LoanServicing.Cause.HARDSHIP)
@@ -350,21 +350,21 @@ func test_every_row_of_the_effects_table() -> void:
 	assert_float(hardship.loss).is_equal(9200.0)
 	assert_array(result_row(hardship, [] as Array[int])).is_equal([default, 9200.0, 0])
 	assert_array(result_row(hardship, contact)).is_equal([default, 9200.0, 0])
-	assert_array(result_row(hardship, remind)).is_equal([default, 9200.0, 0])
-	assert_array(result_row(hardship, plan)).is_equal([late, 800.0, 6])
+	assert_array(result_row(hardship, remind)).is_equal([default, 9200.0, -1])
+	assert_array(result_row(hardship, plan)).is_equal([late, 800.0, 8])
 	assert_array(result_row(hardship, collections)).is_equal([default, 6900.0, -4])
 	# CANNOT_PAY: natural DEFAULT. A plan can't save it (and adds the 4%); collections recovers 25%.
 	var cannot := case_with_cause(LoanServicing.Cause.CANNOT_PAY)
 	assert_int(cannot.outcome).is_equal(default)
 	assert_array(result_row(cannot, [] as Array[int])).is_equal([default, 9200.0, 0])
 	assert_array(result_row(cannot, contact)).is_equal([default, 9200.0, 0])
-	assert_array(result_row(cannot, remind)).is_equal([default, 9200.0, 0])
-	assert_array(result_row(cannot, plan)).is_equal([default, 10000.0, 0])
-	assert_array(result_row(cannot, collections)).is_equal([default, 6900.0, 6])
+	assert_array(result_row(cannot, remind)).is_equal([default, 9200.0, -1])
+	assert_array(result_row(cannot, plan)).is_equal([default, 10000.0, -2])
+	assert_array(result_row(cannot, collections)).is_equal([default, 6900.0, 8])
 	# Several actions: Score adds up, the first decisive action decides.
-	assert_array(result_row(hardship, [LoanServicing.Action.CONTACT, LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN] as Array[int])).is_equal([late, 800.0, 6])
-	assert_array(result_row(forgot, [LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN] as Array[int])).is_equal([late, 800.0, 2])
-	assert_array(result_row(forgot, [LoanServicing.Action.PAYMENT_PLAN, LoanServicing.Action.COLLECTIONS] as Array[int])).is_equal([late, 800.0, -4])
+	assert_array(result_row(hardship, [LoanServicing.Action.CONTACT, LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN] as Array[int])).is_equal([late, 800.0, 7])
+	assert_array(result_row(forgot, [LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN] as Array[int])).is_equal([late, 800.0, 0])
+	assert_array(result_row(forgot, [LoanServicing.Action.PAYMENT_PLAN, LoanServicing.Action.COLLECTIONS] as Array[int])).is_equal([late, 800.0, -6])
 	# The pure data: the loan itself was never changed.
 	assert_int(hardship.outcome).is_equal(default)
 	assert_float(hardship.loss).is_equal(9200.0)
@@ -389,8 +389,10 @@ func test_the_effects_constants() -> void:
 	assert_float(LoanConfig.PLAN_CONCESSION_SHARE).is_equal(0.04)
 	assert_float(LoanConfig.COLLECTIONS_RECOVERY_SHARE).is_equal(0.25)
 	assert_int(LoanConfig.REMINDER_FORGOT_SCORE).is_equal(2)
-	assert_int(LoanConfig.PLAN_RESCUE_SCORE).is_equal(6)
-	assert_int(LoanConfig.COLLECTIONS_RIGHT_SCORE).is_equal(6)
+	assert_int(LoanConfig.REMINDER_WASTED_SCORE).is_equal(-1)
+	assert_int(LoanConfig.PLAN_RESCUE_SCORE).is_equal(8)
+	assert_int(LoanConfig.PLAN_WASTED_SCORE).is_equal(-2)
+	assert_int(LoanConfig.COLLECTIONS_RIGHT_SCORE).is_equal(8)
 	assert_int(LoanConfig.COLLECTIONS_WRONG_SCORE).is_equal(-4)
 	assert_int(LoanConfig.SERVICING_DAILY_CAP).is_equal(2)
 
@@ -450,22 +452,61 @@ func contact_policy(mix: Array[float]) -> float:
 		total += mix[i] * case_score
 	return total
 
+## Every simple strategy that needs no knowledge of the case: wait, always the
+## same action, or a reminder and a plan on everything.
+func lazy_strategies(mix: Array[float]) -> Dictionary:
+	var remind := expected(mix, LoanServicing.Action.REMINDER)
+	var plan := expected(mix, LoanServicing.Action.PAYMENT_PLAN)
+	return {
+		"wait": 0.0,
+		"remind": remind,
+		"plan": plan,
+		"collections": expected(mix, LoanServicing.Action.COLLECTIONS),
+		"remind and plan": remind + plan,
+	}
+
+func best_lazy(mix: Array[float]) -> float:
+	var best := -1000.0
+	var lazy := lazy_strategies(mix)
+	for strategy: String in lazy:
+		var value: float = lazy[strategy]
+		best = maxf(best, value)
+	return best
+
 func test_what_each_action_is_worth_to_an_informed_and_a_blind_player() -> void:
 	# A careful lender's loans: 60% low and 40% medium.
 	var careful := cause_mix({LoanApplication.RiskTier.LOW: 0.6, LoanApplication.RiskTier.MEDIUM: 0.4})
 	assert_float(careful[0]).is_between(0.705, 0.717)
 	assert_float(careful[1]).is_between(0.119, 0.129)
 	assert_float(careful[2]).is_between(0.161, 0.171)
+	var all_tiers := cause_mix({LoanApplication.RiskTier.LOW: 0.4, LoanApplication.RiskTier.MEDIUM: 0.35, LoanApplication.RiskTier.HIGH: 0.25})
+	var lenient := cause_mix({LoanApplication.RiskTier.LOW: 0.2, LoanApplication.RiskTier.MEDIUM: 0.3, LoanApplication.RiskTier.HIGH: 0.5})
+	var mixes: Dictionary = {"careful": careful, "all tiers": all_tiers, "lenient": lenient}
+	for mix_name: String in mixes:
+		var mix: Array[float] = []
+		var source: Array = mixes[mix_name]
+		mix.assign(source)
+		var lazy := lazy_strategies(mix)
+		print("servicing: %s mix FORGOT/HARDSHIP/CANNOT_PAY %.3f/%.3f/%.3f; wait %.2f, remind %.2f, plan %.2f, collections %.2f, remind+plan %.2f; contact policy %.2f; informed %.2f; best lazy %.2f" % [mix_name, mix[0], mix[1], mix[2], lazy["wait"], lazy["remind"], lazy["plan"], lazy["collections"], lazy["remind and plan"], contact_policy(mix), informed(mix), best_lazy(mix)])
+		# Nothing beats informed play, and informed play is worth at least 2.5 more than
+		# the best strategy that needs no knowledge of the case.
+		assert_float(informed(mix) - best_lazy(mix)).override_failure_message("%s: informed %.2f, best lazy %.2f" % [mix_name, informed(mix), best_lazy(mix)]).is_greater_equal(2.5)
+		assert_float(contact_policy(mix)).is_less(informed(mix))
+		# The realistic player (contact, a reminder, the action the hint points at)
+		# is clearly above the best lazy one.
+		assert_float(contact_policy(mix) - best_lazy(mix)).override_failure_message("%s: contact policy %.2f, best lazy %.2f" % [mix_name, contact_policy(mix), best_lazy(mix)]).is_greater_equal(1.0)
+		for strategy: String in lazy:
+			var value: float = lazy[strategy]
+			assert_float(value).is_less(informed(mix))
 	var remind := expected(careful, LoanServicing.Action.REMINDER)
-	print("servicing: careful mix FORGOT/HARDSHIP/CANNOT_PAY %.3f/%.3f/%.3f; informed %.2f, remind %.2f, plan %.2f, collections %.2f, remind+plan %.2f, contact policy %.2f" % [careful[0], careful[1], careful[2], informed(careful), remind, expected(careful, LoanServicing.Action.PAYMENT_PLAN), expected(careful, LoanServicing.Action.COLLECTIONS), remind + expected(careful, LoanServicing.Action.PAYMENT_PLAN), contact_policy(careful)])
 	var plan := expected(careful, LoanServicing.Action.PAYMENT_PLAN)
 	var collections := expected(careful, LoanServicing.Action.COLLECTIONS)
-	assert_float(remind).is_between(1.40, 1.44)
-	assert_float(plan).is_between(0.72, 0.76)
-	assert_float(collections).is_between(-2.38, -2.30)
-	assert_float(informed(careful)).is_between(3.12, 3.20)
-	assert_float(remind + plan).is_between(2.12, 2.20)
-	assert_float(contact_policy(careful)).is_between(2.27, 2.35)
+	assert_float(remind).is_between(1.11, 1.15)
+	assert_float(plan).is_between(-0.78, -0.74)
+	assert_float(collections).is_between(-2.04, -1.98)
+	assert_float(informed(careful)).is_between(3.70, 3.78)
+	assert_float(remind + plan).is_between(0.35, 0.39)
+	assert_float(contact_policy(careful)).is_between(2.68, 2.76)
 	# No single action is best for every cause...
 	for action: LoanServicing.Action in [LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN, LoanServicing.Action.COLLECTIONS]:
 		var best_everywhere := true
@@ -474,19 +515,19 @@ func test_what_each_action_is_worth_to_an_informed_and_a_blind_player() -> void:
 				if score_of(cause, other) > score_of(cause, action):
 					best_everywhere = false
 		assert_bool(best_everywhere).is_false()
-	# ...but a reminder and a payment plan are never worth less than waiting (0),
-	# so a player who always sends both can't lose Score, and is within 0.2 of one
-	# who contacts the borrower first. Collections only pays on a borrower who cannot pay.
-	for cause in CAUSES:
-		assert_float(score_of(cause, LoanServicing.Action.REMINDER)).is_greater_equal(0.0)
-		assert_float(score_of(cause, LoanServicing.Action.PAYMENT_PLAN)).is_greater_equal(0.0)
-	assert_float(contact_policy(careful) - (remind + plan)).is_between(0.0, 0.2)
+	# ...and no action is free: each one is worth less than waiting (0) on some cause,
+	# so a player who does the same thing everywhere pays for it. The best of those, a
+	# reminder on every case, is worth only what it earns on the forgetful.
+	for action: LoanServicing.Action in [LoanServicing.Action.REMINDER, LoanServicing.Action.PAYMENT_PLAN, LoanServicing.Action.COLLECTIONS]:
+		var costs_somewhere := false
+		for cause in CAUSES:
+			if score_of(cause, action) < 0.0:
+				costs_somewhere = true
+		assert_bool(costs_somewhere).is_true()
+	assert_float(plan).is_less(0.0)
 	assert_float(collections).is_less(0.0)
-	# The mix shifts with lenient lending but the picture is the same.
-	var lenient := cause_mix({LoanApplication.RiskTier.LOW: 0.2, LoanApplication.RiskTier.MEDIUM: 0.3, LoanApplication.RiskTier.HIGH: 0.5})
-	print("servicing: lenient mix %.3f/%.3f/%.3f; informed %.2f, remind %.2f, plan %.2f, collections %.2f, contact policy %.2f" % [lenient[0], lenient[1], lenient[2], informed(lenient), expected(lenient, LoanServicing.Action.REMINDER), expected(lenient, LoanServicing.Action.PAYMENT_PLAN), expected(lenient, LoanServicing.Action.COLLECTIONS), contact_policy(lenient)])
+	assert_float(best_lazy(careful)).is_equal_approx(remind, 0.0001)
 	assert_float(informed(lenient)).is_greater(informed(careful))
-	assert_float(expected(lenient, LoanServicing.Action.COLLECTIONS)).is_less(0.0)
 
 # --- the action rules ----------------------------------------------------------------------------
 
