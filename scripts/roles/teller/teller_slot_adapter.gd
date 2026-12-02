@@ -3,7 +3,7 @@ class_name TellerSlotAdapter
 
 ## The Teller role's part of the time-slot day: the only place the Teller
 ## talks to DayFlow (ROLE_BOUNDARIES.md). Placed in the room by
-## teller_room.gd.
+## SlotWiring.install().
 ##
 ## On a Teller day (PlayerShift.role_today, chosen at Opening by the shift's
 ## clock-in, ShiftSlotAdapter) each work slot (9 AM, 11 AM, 1 PM, 3 PM) is

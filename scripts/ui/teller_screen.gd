@@ -233,7 +233,7 @@ const MAJOR_DISCREPANCY_REPUTATION: int = -5
 ## (CustomerQueue.CUSTOMERS_PER_SHIFT_CAP) are worth twice the drawer, and
 ## the drawer bonus itself only pays in proportion to customers served (see
 ## _scale_drawer_bonus()). The wrong-request penalty matches an abandoned
-## customer's Score cost (ABANDONMENT_SCORE_PENALTY, teller_room.gd), and
+## customer's Score cost (ABANDONMENT_SCORE_PENALTY, teller_desk_controller.gd), and
 ## its Reputation hit matches abandoning too (-2) — still below a dismissive
 ## complaint response (-3) or a Major count (-5). XP follows the reward
 ## only, per the B6 spec: a wrong request costs Score and Reputation but
