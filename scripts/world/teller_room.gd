@@ -73,7 +73,7 @@ class_name TellerRoom
 ## balance, clocking in/out) shouldn't silently drop them from the line. The
 ## one exception is a customer whose transaction was done wrong and never
 ## fixed: closing the screen sends them off upset (customer_left_unfixed).
-## See _on_teller_desk_interacted and _serve_current_customer.
+## See _on_teller_desk_interacted and TellerDeskController.
 ##
 ## Phase 6f adds the ATM: unlike the three job desks above, it has no
 ## availability gating at all — see _on_atm_interacted() — since it's a
@@ -195,15 +195,13 @@ var _cover_leaving: bool = false
 ## member is on break.
 var _player_desk_slots: Array[String] = []
 
-var _customer_being_served: CustomerNPC = null
+## The Teller's desk code: opening the window, the serving flow and farewells.
+var teller_desk_controller: TellerDeskController
 
-## Phase 6i: everyone this visit has served, held here until the Teller
-## screen actually closes (see _on_teller_screen_closed()) so their
-## farewell + walk-away plays at the right moment instead of the instant
-## they're served. A list rather than a single slot since the screen now
-## moves straight on to the next customer mid-visit (see
-## _serve_current_customer()), so one visit can serve several people.
-var _customers_awaiting_farewell: Array[CustomerNPC] = []
+# Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
+var _customer_being_served: CustomerNPC:
+	get:
+		return teller_desk_controller.customer_being_served
 
 ## Dual control at the vault door: calls a second staff member for every
 ## vault action (see VaultDualControl).
@@ -225,11 +223,13 @@ func _ready() -> void:
 	hud.letter_screen = letter_screen
 	teller_screen.ending_count_started.connect(hud.show_hint_once.bind(HintManager.Hint.FIRST_CLOCK_OUT))
 	teller_desk.interacted.connect(_on_teller_desk_interacted)
-	teller_screen.customer_request_satisfied.connect(_on_teller_customer_request_satisfied)
-	teller_screen.customer_left_unfixed.connect(_on_teller_customer_left_unfixed)
-	teller_screen.screen_closed.connect(_on_teller_screen_closed)
-	teller_screen.complaint_resolved.connect(_on_teller_complaint_resolved)
-	teller_screen.customer_refused.connect(_on_teller_customer_refused)
+	# The Teller's desk code (the serving flow and farewells) is
+	# TellerDeskController's, created where its wiring has always been.
+	teller_desk_controller = TellerDeskController.new()
+	teller_desk_controller.name = "TellerDeskController"
+	teller_desk_controller.room = self
+	add_child(teller_desk_controller)
+	teller_desk_controller.setup()
 	teller_screen.drawer_went_over_limit.connect(hud.show_hint_once.bind(HintManager.Hint.DRAWER_LIMIT))
 	teller_screen.remaining_shift_work = _describe_remaining_shift_work
 	customer_queue.arrival_pressure = staff_window_pressure
@@ -802,15 +802,6 @@ func describe_shift_status() -> String:
 		return "Off shift"
 	return "On shift — %s" % "; ".join(parts)
 
-## First-customer hint: only for a regular customer at the desk (a complaint
-## customer has no request to complete).
-## The ID-check hint comes the first time a customer at the desk needs ID.
-func _hint_first_customer(customer: CustomerNPC) -> void:
-	if is_instance_valid(customer) and customer.complaint == null:
-		hud.show_hint_once(HintManager.Hint.FIRST_CUSTOMER)
-		if KycPolicy.requires_id(customer):
-			hud.show_hint_once(HintManager.Hint.ID_CHECK)
-
 ## (Re)creates one StaffNPC per assigned desk from ScheduleManager. A desk
 ## the player is clocked in at gets its staff member placed straight in the
 ## break room instead.
@@ -1025,9 +1016,10 @@ func _route_to_break(slot_name: String) -> Array[Vector2]:
 		_break_spot_for(slot_name),
 	]
 
-## Remembers whoever's at the front of the line (null if the queue is
-## empty) before opening the screen, and hands them to show_screen() so it
-## can display who's being served (or "No customer waiting.").
+## The Player Teller Window: a Branch Manager gets the staffed-desk notice,
+## and the cover teller's window says so; otherwise
+## TellerDeskController.open_desk() opens the screen on whoever's at the
+## front of the line.
 ##
 ## Guarded against re-entry: TellerDesk's `interacted` only stops firing
 ## once the tree is actually paused, which happens partway through
@@ -1044,76 +1036,11 @@ func _on_teller_desk_interacted() -> void:
 	if is_window_covered():
 		_show_notice(WINDOW_COVERED_TEXT % cover_npc.staff.staff_name)
 		return
-	_customer_being_served = customer_queue.get_front_customer()
-	teller_screen.show_screen(_customer_being_served)
-	_hint_first_customer(_customer_being_served)
+	teller_desk_controller.open_desk()
 
-## Fires once a regular customer's request is done (first try, or after a
-## mistake was fixed) — serve them and move on to whoever's next. Complaint
-## customers are handled by resolving the complaint instead — see
-## _on_teller_complaint_resolved().
-func _on_teller_customer_request_satisfied(customer: CustomerNPC) -> void:
-	if customer != _customer_being_served:
-		return
-	_serve_current_customer()
-
-## The screen is closing with this customer's mistake unfixed: they leave
-## the line upset (CustomerNPC.left_upset picks the farewell line) with the
-## same farewell timing as a served customer. The screen is closing, so
-## there's no "next customer" to advance to here.
-func _on_teller_customer_left_unfixed(customer: CustomerNPC) -> void:
-	if customer != _customer_being_served:
-		return
-	var leaving := customer_queue.serve_front_customer()
-	if leaving != null:
-		_customers_awaiting_farewell.append(leaving)
-	_customer_being_served = null
-
-## Resolving a complaint is how a complaint customer gets served.
-func _on_teller_complaint_resolved(customer: CustomerNPC) -> void:
-	if customer != _customer_being_served:
-		return
-	_serve_current_customer()
-
-## Refused service (no valid ID): they leave the line, saying their
-## CustomerNPC.farewell_line once the screen closes, and the screen moves on
-## to whoever's next. Not counted as served for the day's totals.
-func _on_teller_customer_refused(customer: CustomerNPC) -> void:
-	if customer != _customer_being_served:
-		return
-	var leaving := customer_queue.serve_front_customer()
-	if leaving != null:
-		_customers_awaiting_farewell.append(leaving)
-	_customer_being_served = customer_queue.get_front_customer()
-	teller_screen.advance_to_customer(_customer_being_served)
-	_hint_first_customer(_customer_being_served)
-
-## Pops the front customer (advancing the rest of the line immediately),
-## then moves the screen straight on to whoever's next instead of leaving
-## it on "No customer waiting." while people are still in line.
-##
-## Phase 6i: the served customer's node isn't freed here — it's kept in
-## _customers_awaiting_farewell until the screen closes (see
-## _on_teller_screen_closed()), so they visibly stick around at the desk
-## for the rest of this visit rather than vanishing mid-transaction.
-func _serve_current_customer() -> void:
-	var served := customer_queue.serve_front_customer()
-	if served != null:
-		_customers_awaiting_farewell.append(served)
-		BusinessDay.note_customer_served_by_player()
-	_customer_being_served = customer_queue.get_front_customer()
-	teller_screen.advance_to_customer(_customer_being_served)
-	_hint_first_customer(_customer_being_served)
-
-## Phase 6i: fires whenever the player closes the Teller screen. Everyone
-## this visit served has been waiting here (already out of the queue
-## itself, so it kept advancing normally for everyone else) for the screen
-## to close before their farewell + walk-away plays.
+# Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
 func _on_teller_screen_closed() -> void:
-	for customer in _customers_awaiting_farewell:
-		if is_instance_valid(customer):
-			customer_queue.send_customer_off(customer)
-	_customers_awaiting_farewell.clear()
+	teller_desk_controller._on_teller_screen_closed()
 
 ## Backs TellerScreen.remaining_shift_work: clock-out is allowed only once
 ## every customer this shift brings has been handled (served, complaint
@@ -1150,7 +1077,7 @@ func _describe_remaining_shift_work() -> String:
 ## whoever this visit was about to serve no longer exists — clear the
 ## reference and the "Serving: X" UI rather than leaving them stale.
 func _on_teller_shift_clocked_out() -> void:
-	_customer_being_served = null
+	teller_desk_controller.customer_being_served = null
 	teller_screen.set_serving_customer(null)
 
 ## Fires when CustomerQueue removes a customer whose patience ran out before
@@ -1161,7 +1088,7 @@ func _on_teller_shift_clocked_out() -> void:
 ## CustomerNPC._process()'s doc comment).
 func _on_customer_abandoned(customer: CustomerNPC) -> void:
 	if _customer_being_served == customer:
-		_customer_being_served = null
+		teller_desk_controller.customer_being_served = null
 		teller_screen.set_serving_customer(null)
 	ScoreManager.add_shift_score(ABANDONMENT_SCORE_PENALTY)
 	ReputationManager.add_reputation(ABANDONMENT_REPUTATION_PENALTY)
