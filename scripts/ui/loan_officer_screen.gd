@@ -284,6 +284,9 @@ func _begin_shift() -> void:
 	shift_xp_total = 0
 	_update_shift_controls()
 	shift_clocked_in.emit()
+	# The clock-in is what chooses today's role (PlayerShift, through SlotWiring), so
+	# the servicing button can only be judged now.
+	_refresh_servicing_button()
 
 func _on_review_next_button_pressed() -> void:
 	main_panel.visible = false

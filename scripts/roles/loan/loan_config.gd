@@ -160,10 +160,12 @@ const CLOSING_STOP_CLEAN_SCORE: int = -3
 const CLOSING_FUND_PROBLEM_SCORE: int = -10
 const CLOSING_FUND_PROBLEM_REPUTATION: int = -2
 # --- loan servicing (LoanServicing): late and defaulting loans the player can act on --------
-## Whether servicing is on in the game. Off while it is built (part 4 turns it
-## on): only tests read it so far. A static variable so tests can turn it on, put
-## back to this default by the loan test suite after every test.
-const SERVICING_ENABLED_DEFAULT: bool = false
+## Whether servicing is on in the game: on. A static variable, not a constant, so
+## tests can turn it off or on (the loan suite starts every test with it off, and
+## puts it back to this default afterwards), like closings_enabled. Read by the
+## loan book's End of Day (applying the day's actions) and the Loan Officer screen
+## (the button); with it off the game is exactly as it was before servicing.
+const SERVICING_ENABLED_DEFAULT: bool = true
 static var servicing_enabled: bool = SERVICING_ENABLED_DEFAULT
 ## Of the loans that would default, the share that is a temporary hardship (a
 ## payment plan can save it) rather than a borrower who cannot pay, by the loan's
