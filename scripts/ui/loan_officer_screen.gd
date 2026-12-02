@@ -46,6 +46,14 @@ const CLOSINGS_ROW_HEIGHT: float = 36.0
 
 @onready var loan_review_screen: LoanReviewScreen = $LoanReviewScreen
 
+## Loan servicing (LoanServicing, only with LoanConfig.servicing_enabled): the
+## button, in the Close button's row so the panel gets no taller, and the screen
+## it opens (a child of this screen, like the review screen).
+var servicing_button: Button
+var servicing_screen: LoanServicingScreen
+const SERVICING_SCREEN_SCENE: String = "res://scenes/roles/loan/loan_servicing_screen.tscn"
+const SERVICING_BUTTON_TEXT: String = "Loans needing attention (%d)"
+
 @onready var shift_summary_panel: PanelContainer = $ShiftSummaryPanel
 @onready var shift_start_time_label: Label = $ShiftSummaryPanel/VBox/StartTimeLabel
 @onready var shift_end_time_label: Label = $ShiftSummaryPanel/VBox/EndTimeLabel
@@ -90,6 +98,7 @@ var shift_xp_total: int = 0
 func _ready() -> void:
 	visible = false
 	_build_closings_list()
+	_build_servicing()
 	close_button.pressed.connect(_on_close_button_pressed)
 	clock_in_button.pressed.connect(_on_clock_in_button_pressed)
 	clock_out_button.pressed.connect(_on_clock_out_button_pressed)
@@ -117,6 +126,44 @@ func _show_main_panel() -> void:
 	main_panel.visible = true
 	_refresh_files()
 	_refresh_closings()
+	_refresh_servicing_button()
+
+## The button joins the Close button's row (Close keeps its place in the
+## column and stays as wide as the panel's row), and the servicing screen is
+## made once. Both stay out of sight while servicing is off.
+func _build_servicing() -> void:
+	var column := close_button.get_parent()
+	var row := HBoxContainer.new()
+	row.name = "ButtonRow"
+	column.add_child(row)
+	column.move_child(row, close_button.get_index())
+	close_button.reparent(row)
+	close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	servicing_button = Button.new()
+	servicing_button.visible = false
+	servicing_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	servicing_button.text = SERVICING_BUTTON_TEXT % 0
+	servicing_button.pressed.connect(_on_servicing_button_pressed)
+	row.add_child(servicing_button)
+	row.move_child(servicing_button, 0)
+	servicing_screen = (load(SERVICING_SCREEN_SCENE) as PackedScene).instantiate()
+	add_child(servicing_screen)
+	servicing_screen.closed.connect(_show_main_panel)
+
+## Shown only for a Loan Officer today, with servicing on and a loan to look at;
+## it counts the cases still needing a decision and never says why.
+func _refresh_servicing_button() -> void:
+	if servicing_button == null:
+		return
+	var count := 0
+	if LoanConfig.servicing_enabled and LoanServicing.is_loan_officer_today():
+		count = LoanRole.servicing.needing_attention(GameClock.day)
+	servicing_button.visible = count > 0
+	servicing_button.text = SERVICING_BUTTON_TEXT % count
+
+func _on_servicing_button_pressed() -> void:
+	main_panel.visible = false
+	servicing_screen.show_screen()
 
 ## The waiting list, one entry per file open today (LoanPipeline.open_files()):
 ## files whose applicant is back first, marked, the one back longest first,
@@ -307,6 +354,7 @@ func _update_shift_controls() -> void:
 	review_next_button.disabled = not clocked_in or applications_reviewed >= applications_per_shift
 	progress_label.visible = clocked_in
 	progress_label.text = "Applications Reviewed: %d / %d" % [applications_reviewed, applications_per_shift]
+	_refresh_servicing_button()
 
 ## For the room's HUD and interaction prompt (teller_room.gd).
 func is_clocked_in() -> bool:

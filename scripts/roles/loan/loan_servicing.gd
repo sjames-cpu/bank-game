@@ -36,6 +36,7 @@ enum Action { CONTACT, REMINDER, PAYMENT_PLAN, COLLECTIONS }
 enum Cause { NONE, FORGOT, HARDSHIP, CANNOT_PAY }
 enum Refusal {
 	NONE, NOT_A_CASE, NOT_YET, TOO_LATE, ALREADY_CONTACTED, ALREADY_REMINDED, ALREADY_DECIDED, DAILY_CAP,
+	NOT_LOAN_OFFICER,
 }
 
 ## What contacting the borrower turns up, by the cause it points at.
@@ -57,6 +58,14 @@ const HINTS: Dictionary = {
 	],
 }
 
+## What each action reads like in a case's history.
+const HISTORY_WORDS: Dictionary = {
+	Action.CONTACT: "Contacted",
+	Action.REMINDER: "Reminder sent",
+	Action.PAYMENT_PLAN: "Payment plan offered",
+	Action.COLLECTIONS: "Referred to the recovery team",
+}
+
 const REFUSAL_TEXT: Dictionary = {
 	Refusal.NOT_A_CASE: "This loan isn't one of yours that is running late.",
 	Refusal.NOT_YET: "The late notice has only just been reported; you can act from the next business day.",
@@ -65,6 +74,7 @@ const REFUSAL_TEXT: Dictionary = {
 	Refusal.ALREADY_REMINDED: "You have already sent this borrower a reminder.",
 	Refusal.ALREADY_DECIDED: "You have already chosen a payment plan or referral for this loan.",
 	Refusal.DAILY_CAP: "You have used today's servicing actions.",
+	Refusal.NOT_LOAN_OFFICER: "Only a Loan Officer can service loans.",
 }
 
 # --- cases and their days ------------------------------------------------------------
@@ -238,13 +248,48 @@ static func result_of(loan: BookedLoan, actions: Array[int]) -> Dictionary:
 		loss += roundf(loan.amount * concession)
 	return {"cause": cause, "outcome": outcome, "loss": loss, "score": score}
 
+# --- the list the player works from ------------------------------------------------------
+
+## The cases the player can act on today, soonest "act by" day first (then by
+## loan number: nothing about the borrower sorts them).
+static func attention_cases(today: int) -> Array[BookedLoan]:
+	var found: Array[BookedLoan] = []
+	for loan in cases():
+		if in_window(loan, today):
+			found.append(loan)
+	found.sort_custom(func(a: BookedLoan, b: BookedLoan) -> bool:
+		return last_day(a) < last_day(b) or (last_day(a) == last_day(b) and a.loan_id < b.loan_id))
+	return found
+
+## The cases still needing a decision: in their window with no payment plan or
+## referral chosen yet. What the Loan Officer screen's button counts.
+func needing_attention(today: int) -> int:
+	var count := 0
+	for loan in attention_cases(today):
+		var decided := false
+		for action in actions_for(loan.loan_id):
+			if is_decisive(action):
+				decided = true
+		if not decided:
+			count += 1
+	return count
+
+## What the player has done on a loan, in plain words ("Contacted, Reminder
+## sent"), or "No action yet".
+func history_text(loan_id: int) -> String:
+	var words := PackedStringArray()
+	for action in actions_for(loan_id):
+		var word: String = HISTORY_WORDS[action]
+		words.append(word)
+	return ", ".join(words) if not words.is_empty() else "No action yet"
+
 # --- the player's actions (records) ---------------------------------------------------
 
 ## What the player has done and not yet seen applied (LoanRole.servicing).
 var records: Array[LoanServicingRecord] = []
 
 func has_data() -> bool:
-	return not records.is_empty() or log_day > 0
+	return not records.is_empty() or log_day > 0 or explained
 
 ## Forgets the actions taken (a promotion or a demotion). The day's End of Day
 ## lines stay: they describe what already happened.
@@ -273,10 +318,18 @@ func actions_for(loan_id: int) -> Array[int]:
 		found.append(record.action)
 	return found
 
+## Whether the player is a Loan Officer today: the role they chose at Opening
+## (PlayerShift.role_today) is the Loan Officer's and they haven't been promoted.
+## The model's own rule, so no screen can bypass it.
+static func is_loan_officer_today() -> bool:
+	return PlayerShift.role_today == PlayerShift.Role.LOAN_OFFICER and not XPManager.is_branch_manager_unlocked
+
 ## Why `action` on `loan` is refused today, or NONE if it may be taken: it must
 ## be a case, in its window, with at most one contact, one reminder and one
 ## decisive action, and under the day's cap.
 func refusal(loan: BookedLoan, action: Action, today: int) -> Refusal:
+	if not is_loan_officer_today():
+		return Refusal.NOT_LOAN_OFFICER
 	if not is_case(loan):
 		return Refusal.NOT_A_CASE
 	if today < first_day(loan):
@@ -329,6 +382,11 @@ static func loan_for(loan_id: int) -> BookedLoan:
 ## actions and their Score, then what the decisive actions did.
 var log_day: int = 0
 var log_lines: Array[String] = []
+
+## Whether the player has been shown the first-case explanation (the servicing
+## screen shows it once). Saved inside the servicing section, which exists once
+## it is set (a career that never opens the screen saves nothing).
+var explained: bool = false
 
 ## Applies the actions taken on `day`, before anything settles. For every loan
 ## acted on today the outcome and the loss in the loan's own fields become what
@@ -427,6 +485,8 @@ func save_data() -> Dictionary:
 	for record in records:
 		saved.append(record.save_data())
 	var data := {"records": saved}
+	if explained:
+		data["explained"] = true
 	if log_day > 0:
 		data["log"] = {"day": log_day, "lines": Array(log_lines)}
 	return data
@@ -435,6 +495,7 @@ func load_data(data: Dictionary) -> void:
 	records.clear()
 	log_day = 0
 	log_lines.clear()
+	explained = SaveGame.bool_of(data, "explained", false)
 	for entry in SaveGame.dicts_of(SaveGame.array_of(data, "records")):
 		var record := LoanServicingRecord.from_data(entry)
 		if record != null:
