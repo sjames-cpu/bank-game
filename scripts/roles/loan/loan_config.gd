@@ -176,7 +176,7 @@ const HARDSHIP_SHARE: Dictionary = {
 const HARDSHIP_SHARE_UNVERIFIED: float = 0.10
 ## How often what contacting the borrower turns up points at the real cause;
 ## otherwise it reads like one of the other two.
-const CONTACT_ACCURACY: float = 0.75
+const CONTACT_ACCURACY: float = 0.85
 ## The actions the player may take across all cases in one business day.
 const SERVICING_DAILY_CAP: int = 2
 ## The first day a case can be acted on is this many business days after the
@@ -188,7 +188,17 @@ const PLAN_CONCESSION_SHARE: float = 0.04
 ## Referring to the bank's recovery team recovers this share of the loss.
 const COLLECTIONS_RECOVERY_SHARE: float = 0.25
 ## Score for each action by what the cause turned out to be (0 when not listed).
+## A reminder helps a borrower who forgot and bothers one who didn't; a plan on a
+## hardship rescues the loan and on any other case gives money away for nothing;
+## collections pays on a borrower who cannot pay and loses a recoverable loan or
+## a forgetful borrower otherwise.
 const REMINDER_FORGOT_SCORE: int = 2
-const PLAN_RESCUE_SCORE: int = 6
-const COLLECTIONS_RIGHT_SCORE: int = 6
+const REMINDER_WASTED_SCORE: int = -1
+const PLAN_RESCUE_SCORE: int = 8
+const PLAN_WASTED_SCORE: int = -2
+const COLLECTIONS_RIGHT_SCORE: int = 8
 const COLLECTIONS_WRONG_SCORE: int = -4
+## The End of Day shows at most this many servicing result lines (rescued,
+## recovered, and so on) after the line that counts the day's actions, then
+## "… and N more".
+const SERVICING_MAX_RESULT_LINES: int = 3

@@ -35,8 +35,9 @@ var pipeline: LoanPipeline = LoanPipeline.new()
 ## The approved loans waiting for their closing day.
 var closings: LoanClosings = LoanClosings.new()
 
-## The player's servicing actions on late loans (loan servicing, part 1: the
-## records only, nothing is applied to a loan yet).
+## The player's servicing actions on late loans (loan servicing): applied to
+## the loans at each End of Day (LoanBookManager.close_day()), dropped once the
+## loan settles.
 var servicing: LoanServicing = LoanServicing.new()
 
 ## The role the player chose on each business day (day number to

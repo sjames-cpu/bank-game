@@ -1,13 +1,14 @@
 extends RefCounted
 class_name LoanServicing
 
-## Loan servicing, part 1 of 4: the rules and the saves, nothing a player can see
-## and no effect on any loan yet. A late or defaulting loan the player made is
-## a case: a loan in LoanBookManager.book made by LoanBookManager.PLAYER_MAKER
-## whose stage is LATE_REPORTED (nothing is copied or stored for it). The player
-## may act on it (Action) in the days before its outcome is settled; what they do
-## is kept as records (LoanServicingRecord) in LoanRole.servicing, saved under
-## LoanRole.SERVICING_KEY only while there are any.
+## Loan servicing: late and defaulting loans the player made become cases the
+## player can act on (parts 1 and 2 of 4: the rules, the saves and the effects at
+## End of Day; no screen yet, behind LoanConfig.servicing_enabled). A case is a
+## loan in LoanBookManager.book made by LoanBookManager.PLAYER_MAKER whose stage
+## is LATE_REPORTED (nothing is copied or stored for it). The player may act on
+## it (Action) in the days before its outcome is settled; what they do is kept
+## as records (LoanServicingRecord) in LoanRole.servicing, saved under
+## LoanRole.SERVICING_KEY only while there are any, until the loan settles.
 ##
 ## Bank policy, respectfully: the bank contacts the borrower, reminds them,
 ## offers a payment plan or hands the account to the bank's recovery team. No
@@ -23,7 +24,13 @@ class_name LoanServicing
 ## seed and the loan's number matter, never the name, look or finances.
 ##
 ## Effects (effect_of(), result_of()) are pure data: what a decisive action
-## would change. Nothing applies them yet (part 2 does, at End of Day).
+## changes. At each End of Day LoanBookManager.close_day() calls apply_day(),
+## before anything settles: for every loan acted on that day the outcome and the
+## loss in the loan's own fields become what result_of() says for all the actions
+## taken on it (the same answer however often it is worked out, so nothing is
+## applied twice; the dates don't move), the day's Score is applied once by the
+## loan book, and the day's lines are kept for the End of Day summary. The player
+## sees none of it before that, so quitting and replaying can't teach the cause.
 
 enum Action { CONTACT, REMINDER, PAYMENT_PLAN, COLLECTIONS }
 enum Cause { NONE, FORGOT, HARDSHIP, CANNOT_PAY }
@@ -174,6 +181,8 @@ static func effect_of(cause: Cause, action: Action) -> Dictionary:
 		Action.REMINDER:
 			if cause == Cause.FORGOT:
 				effect["score"] = LoanConfig.REMINDER_FORGOT_SCORE
+			elif cause != Cause.NONE:
+				effect["score"] = LoanConfig.REMINDER_WASTED_SCORE
 		Action.PAYMENT_PLAN:
 			match cause:
 				Cause.HARDSHIP:
@@ -183,6 +192,7 @@ static func effect_of(cause: Cause, action: Action) -> Dictionary:
 					effect["score"] = LoanConfig.PLAN_RESCUE_SCORE
 				Cause.FORGOT, Cause.CANNOT_PAY:
 					effect["concession"] = LoanConfig.PLAN_CONCESSION_SHARE
+					effect["score"] = LoanConfig.PLAN_WASTED_SCORE
 		Action.COLLECTIONS:
 			match cause:
 				Cause.CANNOT_PAY:
@@ -234,8 +244,10 @@ static func result_of(loan: BookedLoan, actions: Array[int]) -> Dictionary:
 var records: Array[LoanServicingRecord] = []
 
 func has_data() -> bool:
-	return not records.is_empty()
+	return not records.is_empty() or log_day > 0
 
+## Forgets the actions taken (a promotion or a demotion). The day's End of Day
+## lines stay: they describe what already happened.
 func clear() -> void:
 	records.clear()
 
@@ -295,15 +307,141 @@ static func refusal_text(why: Refusal) -> String:
 	var text: String = REFUSAL_TEXT.get(why, "")
 	return text
 
+## The records taken on business day `day`.
+func records_on(day: int) -> Array[LoanServicingRecord]:
+	var found: Array[LoanServicingRecord] = []
+	for record in records:
+		if record.day == day:
+			found.append(record)
+	return found
+
+## The loan with this number in the book, or null (it has settled and gone).
+static func loan_for(loan_id: int) -> BookedLoan:
+	for loan in LoanBookManager.book:
+		if loan.loan_id == loan_id:
+			return loan
+	return null
+
+# --- End of Day: applying the day's actions (LoanBookManager.close_day) -------------------------
+
+## The End of Day's servicing lines, for the day `log_day` (kept with the save,
+## so a day that ended is shown again after a reload): one that counts the day's
+## actions and their Score, then what the decisive actions did.
+var log_day: int = 0
+var log_lines: Array[String] = []
+
+## Applies the actions taken on `day`, before anything settles. For every loan
+## acted on today the outcome and the loss in the loan's own fields become what
+## result_of() says for all the actions taken on it so far (the same answer however
+## often it is worked out, so nothing applies twice; the dates don't move). The
+## Score is the sum of today's actions only, to be applied once by the caller.
+## Returns {"score", "actions"} (actions on cases that were still cases). The
+## day's lines are kept (summary_lines()). Nothing is ever shown at once: the
+## player sees all of it here, at End of Day.
+func apply_day(day: int) -> Dictionary:
+	# An earlier day's lines are done with.
+	if log_day != day:
+		log_day = 0
+		log_lines.clear()
+	var score := 0
+	var actions := 0
+	var touched: Dictionary = {}
+	var results: Array[String] = []
+	for record in records_on(day):
+		var loan := loan_for(record.loan_id)
+		if loan == null or not is_case(loan):
+			continue
+		actions += 1
+		var cause := cause_of(loan)
+		var points: int = effect_of(cause, record.action as Action)["score"]
+		score += points
+		touched[loan.loan_id] = loan
+		var line := result_line(loan, cause, record.action as Action)
+		if line != "":
+			results.append(line)
+	for loan_id: int in touched:
+		var loan: BookedLoan = touched[loan_id]
+		var result := result_of(loan, actions_for(loan_id))
+		var outcome: int = result["outcome"]
+		loan.outcome = outcome as BookedLoan.Outcome
+		loan.loss = result["loss"]
+	if actions == 0:
+		return {"score": 0, "actions": 0}
+	log_day = day
+	log_lines.clear()
+	var score_text := "no change to Score" if score == 0 else "%+d Score" % score
+	log_lines.append("Servicing: %d action%s, %s" % [actions, "" if actions == 1 else "s", score_text])
+	for i in mini(results.size(), LoanConfig.SERVICING_MAX_RESULT_LINES):
+		log_lines.append(results[i])
+	if results.size() > LoanConfig.SERVICING_MAX_RESULT_LINES:
+		log_lines.append("… and %d more" % (results.size() - LoanConfig.SERVICING_MAX_RESULT_LINES))
+	return {"score": score, "actions": actions}
+
+## What a decisive action did, in a line for the End of Day ("" for a contact or
+## a reminder: the day's first line counts those).
+func result_line(loan: BookedLoan, cause: Cause, action: Action) -> String:
+	var share := LoanConfig.PLAN_CONCESSION_SHARE * 100.0
+	var natural := natural_outcome(loan)
+	var after := result_of(loan, [action] as Array[int])
+	var loss_after: float = after["loss"]
+	var recovered := LoanApplication.dollars(natural.loss - loss_after)
+	match action:
+		Action.PAYMENT_PLAN:
+			match cause:
+				Cause.HARDSHIP:
+					return "Rescued: %s (payment plan, %d%% concession)" % [loan.label(), roundi(share)]
+				Cause.FORGOT:
+					return "Payment plan: %s (%d%% concession; the borrower was only late and would have caught up)" % [loan.label(), roundi(share)]
+				Cause.CANNOT_PAY:
+					return "Payment plan: %s (%d%% concession; the borrower could not keep to it)" % [loan.label(), roundi(share)]
+		Action.COLLECTIONS:
+			match cause:
+				Cause.CANNOT_PAY:
+					return "Recovered: %s (the bank's recovery team recovered %s)" % [loan.label(), recovered]
+				Cause.HARDSHIP:
+					return "Referred early: %s (the bank's recovery team recovered %s, but the borrower could have been helped)" % [loan.label(), recovered]
+				Cause.FORGOT:
+					return "Referred early: %s (the borrower had only forgotten; the loan now defaults)" % loan.label()
+	return ""
+
+## The End of Day's servicing lines for `today`.
+func summary_lines(today: int) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if log_day != today:
+		return lines
+	for line in log_lines:
+		lines.append(line)
+	return lines
+
+## Drops the records of loans that have settled and left the book (after the
+## day's settling): their cases are over.
+func prune() -> void:
+	var kept: Array[LoanServicingRecord] = []
+	for record in records:
+		if loan_for(record.loan_id) != null:
+			kept.append(record)
+	records = kept
+
 func save_data() -> Dictionary:
 	var saved: Array = []
 	for record in records:
 		saved.append(record.save_data())
-	return {"records": saved}
+	var data := {"records": saved}
+	if log_day > 0:
+		data["log"] = {"day": log_day, "lines": Array(log_lines)}
+	return data
 
 func load_data(data: Dictionary) -> void:
 	records.clear()
+	log_day = 0
+	log_lines.clear()
 	for entry in SaveGame.dicts_of(SaveGame.array_of(data, "records")):
 		var record := LoanServicingRecord.from_data(entry)
 		if record != null:
 			records.append(record)
+	var logged := SaveGame.dict_of(data, "log")
+	if not logged.is_empty():
+		log_day = maxi(0, SaveGame.int_of(logged, "day", 0))
+		log_lines.assign(SaveGame.strings_of(SaveGame.array_of(logged, "lines")))
+		if log_lines.is_empty():
+			log_day = 0
