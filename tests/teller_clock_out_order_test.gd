@@ -5,7 +5,8 @@ extends "res://tests/support/teller/teller_suite.gd"
 ## teller_room.gd; DESK_CODE_MAP.md, risk 1).
 ##
 ## The teller screen's shift_clocked_out reaches, in this order: the player's
-## line ends its shift, the room forgets the customer being served, XPManager
+## line ends its shift, TellerDeskController (the room's until the desk-code
+## move) forgets the customer being served, XPManager
 ## grants a Branch Manager promotion held during the shift, InterviewManager
 ## counts a probation shift, and the room saves the career, last of the
 ## room's own five. SlotWiring's PlayerShift.report_clock_out comes after
@@ -65,7 +66,7 @@ func test_the_clock_out_listeners_are_in_order_with_the_save_last() -> void:
 	var listeners := clock_out_listeners()
 	assert_array(listeners).is_equal([
 		[cq, &"end_shift"],
-		[room, &"_on_teller_shift_clocked_out"],
+		[room.teller_desk_controller, &"_on_teller_shift_clocked_out"],
 		[XPManager, &"end_player_shift"],
 		[InterviewManager, &"end_teller_shift"],
 		[room, &"_on_shift_completed"],

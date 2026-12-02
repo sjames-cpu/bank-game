@@ -94,3 +94,46 @@ func test_the_clock_out_check_refuses_before_closing_then_names_who_waits() -> v
 	assert_bool(ts.drawer_count_screen.visible).is_false()
 	assert_str(ts.error_label.text).contains("1 customer still waiting")
 	close_desk()
+
+# --- after the move: the wiring TellerDeskController.setup() makes ---------------------------
+# Each rewired signal keeps its listeners in the order the room connected
+# them (shift_clocked_out's order is teller_clock_out_order_test's).
+
+## [object, method] for each listener of `sig`, in the order they're called.
+func listeners(sig: Signal) -> Array:
+	var found: Array = []
+	for connection: Dictionary in sig.get_connections():
+		var callable: Callable = connection["callable"]
+		found.append([callable.get_object(), callable.get_method()])
+	return found
+
+func test_the_clock_in_listeners_are_in_their_old_order() -> void:
+	assert_array(listeners(ts.shift_clocked_in)).is_equal([
+		[cq, &"start_shift"],
+		[XPManager, &"begin_player_shift"],
+		[InterviewManager, &"begin_teller_shift"],
+		[PlayerShift, &"report_clock_in"],
+	])
+	var xp_callable: Callable = ts.shift_clocked_in.get_connections()[1]["callable"]
+	assert_array(xp_callable.get_bound_arguments()).is_equal([TellerRoom.PLAYER_TELLER_WINDOW])
+
+## The two Teller hints are on their own signals, not the clock signals, and
+## are each that signal's only listener.
+func test_the_two_hints_are_alone_on_their_signals() -> void:
+	assert_array(listeners(ts.ending_count_started)).is_equal([[room.hud, &"show_hint_once"]])
+	var clock_out_hint: Callable = ts.ending_count_started.get_connections()[0]["callable"]
+	assert_array(clock_out_hint.get_bound_arguments()).is_equal([HintManager.Hint.FIRST_CLOCK_OUT])
+	assert_array(listeners(ts.drawer_went_over_limit)).is_equal([[room.hud, &"show_hint_once"]])
+	var drawer_hint: Callable = ts.drawer_went_over_limit.get_connections()[0]["callable"]
+	assert_array(drawer_hint.get_bound_arguments()).is_equal([HintManager.Hint.DRAWER_LIMIT])
+
+func test_the_serving_and_abandonment_signals_reach_the_controller_alone() -> void:
+	var controller: TellerDeskController = room.teller_desk_controller
+	assert_array(listeners(ts.customer_request_satisfied)).is_equal([[controller, &"_on_teller_customer_request_satisfied"]])
+	assert_array(listeners(ts.customer_left_unfixed)).is_equal([[controller, &"_on_teller_customer_left_unfixed"]])
+	assert_array(listeners(ts.screen_closed)).is_equal([[controller, &"_on_teller_screen_closed"]])
+	assert_array(listeners(ts.complaint_resolved)).is_equal([[controller, &"_on_teller_complaint_resolved"]])
+	assert_array(listeners(ts.customer_refused)).is_equal([[controller, &"_on_teller_customer_refused"]])
+	assert_array(listeners(cq.customer_abandoned)).is_equal([[controller, &"_on_customer_abandoned"]])
+	assert_object(ts.remaining_shift_work.get_object()).is_same(controller)
+	assert_str(ts.remaining_shift_work.get_method()).is_equal("remaining_shift_work")

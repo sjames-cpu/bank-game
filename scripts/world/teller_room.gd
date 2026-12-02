@@ -103,19 +103,6 @@ var debug_cheats_enabled: bool = OS.is_debug_build()
 ## Name the player's own window is reported to XPManager under while on shift.
 const PLAYER_TELLER_WINDOW: String = "Player Teller Window"
 
-## Phase 6g: Reputation penalty when a queued customer abandons the line
-## (see CustomerQueue.customer_abandoned). Deliberately smaller in magnitude
-## than MAJOR_DISCREPANCY_REPUTATION (-5, teller_screen.gd) since this is a
-## systemic pacing issue rather than a direct error the player made, and
-## smaller than even a dismissive complaint response (-3,
-## customer_complaints_data.gd) for the same reason.
-const ABANDONMENT_REPUTATION_PENALTY: int = -2
-
-## B2: abandoning also costs Score, so ignoring customers can't pay — the
-## same cost as a wrong request (TellerScreen.CUSTOMER_REQUEST_WRONG_SCORE).
-## No XP is taken, matching a wrong request.
-const ABANDONMENT_SCORE_PENALTY: int = TellerScreen.CUSTOMER_REQUEST_WRONG_SCORE
-
 @onready var teller_screen: TellerScreen = $UI/TellerScreen
 @onready var teller_desk: TellerDesk = $TellerDesk
 @onready var loan_officer_desk: LoanOfficerDesk = $LoanOfficerDesk
@@ -199,6 +186,8 @@ var _player_desk_slots: Array[String] = []
 var teller_desk_controller: TellerDeskController
 
 # Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
+# Only tests read it now, so Godot would call it unused.
+@warning_ignore("unused_private_class_variable")
 var _customer_being_served: CustomerNPC:
 	get:
 		return teller_desk_controller.customer_being_served
@@ -221,30 +210,17 @@ func _ready() -> void:
 	camera.set_room_bounds(room_bounds())
 	hud.shift_status = describe_shift_status
 	hud.letter_screen = letter_screen
-	teller_screen.ending_count_started.connect(hud.show_hint_once.bind(HintManager.Hint.FIRST_CLOCK_OUT))
 	teller_desk.interacted.connect(_on_teller_desk_interacted)
-	# The Teller's desk code (the serving flow and farewells) is
-	# TellerDeskController's, created where its wiring has always been.
+	# The Teller's desk code (its hints, the serving flow and farewells, the
+	# clock-out check, the clock-in and clock-out wiring in its old order and
+	# abandonment) is TellerDeskController's, created where its wiring has
+	# always been, before SlotWiring.install().
 	teller_desk_controller = TellerDeskController.new()
 	teller_desk_controller.name = "TellerDeskController"
 	teller_desk_controller.room = self
 	add_child(teller_desk_controller)
 	teller_desk_controller.setup()
-	teller_screen.drawer_went_over_limit.connect(hud.show_hint_once.bind(HintManager.Hint.DRAWER_LIMIT))
-	teller_screen.remaining_shift_work = _describe_remaining_shift_work
 	customer_queue.arrival_pressure = staff_window_pressure
-	teller_screen.shift_clocked_in.connect(customer_queue.start_shift)
-	teller_screen.shift_clocked_out.connect(customer_queue.end_shift)
-	teller_screen.shift_clocked_out.connect(_on_teller_shift_clocked_out)
-	# A Branch Manager promotion earned mid-shift waits for clock-out.
-	teller_screen.shift_clocked_in.connect(XPManager.begin_player_shift.bind(PLAYER_TELLER_WINDOW))
-	teller_screen.shift_clocked_out.connect(XPManager.end_player_shift.bind(PLAYER_TELLER_WINDOW))
-	# Probation counts completed teller shifts without a new report.
-	teller_screen.shift_clocked_in.connect(InterviewManager.begin_teller_shift)
-	teller_screen.shift_clocked_out.connect(InterviewManager.end_teller_shift)
-	# Saved last, once the promotion and probation above have settled.
-	teller_screen.shift_clocked_out.connect(_on_shift_completed)
-	customer_queue.customer_abandoned.connect(_on_customer_abandoned)
 	loan_officer_desk.interacted.connect(_on_loan_officer_desk_interacted)
 
 	branch_manager_desk.interacted.connect(_on_branch_manager_desk_interacted)
@@ -343,12 +319,9 @@ func player_loan_seat() -> LoanDeskSeat:
 
 # --- the business day (BusinessDay) -----------------------------------------------
 
-## Customers the player's shift will still bring: none once the doors have
-## closed for the day, so the ones that never came don't block clock-out.
+# Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
 func customers_still_to_arrive() -> int:
-	if BusinessDay.doors_closed():
-		return 0
-	return customer_queue.get_customers_left_to_spawn()
+	return teller_desk_controller.customers_still_to_arrive()
 
 ## Clocked in at any desk (teller window, Loan Desk or Branch Manager's).
 func is_player_on_shift() -> bool:
@@ -752,7 +725,7 @@ func interaction_prompt_text(desk: Interactable) -> String:
 			return WINDOW_COVERED_TEXT % cover_npc.staff.staff_name
 		var teller_action := "Clock in"
 		if teller_screen.shift_state == TellerScreen.ShiftState.CLOCKED_IN:
-			teller_action = "Clock out" if _describe_remaining_shift_work() == "" else "Serve customers"
+			teller_action = "Clock out" if teller_desk_controller.remaining_shift_work() == "" else "Serve customers"
 		return "%s — %s (%s)" % [key, teller_action, PLAYER_TELLER_WINDOW]
 	if desk == loan_officer_desk:
 		if XPManager.is_branch_manager_unlocked:
@@ -1041,63 +1014,6 @@ func _on_teller_desk_interacted() -> void:
 # Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
 func _on_teller_screen_closed() -> void:
 	teller_desk_controller._on_teller_screen_closed()
-
-## Backs TellerScreen.remaining_shift_work: clock-out is allowed only once
-## every customer this shift brings has been handled (served, complaint
-## resolved, or abandoned) — the per-shift cap has been reached, the queue
-## is empty, and nobody is mid-service. A customer at the desk waiting for a
-## mistake to be corrected, or for Complete Transaction, is still in the
-## queue, so they block clock-out too (named separately). Returns "" when
-## that's the case, otherwise a short description of what's left for the
-## error message.
-func _describe_remaining_shift_work() -> String:
-	# Time slots: the shift runs until Closing, whatever's left.
-	var refusal := ShiftSlotAdapter.clock_out_refusal()
-	if refusal != "":
-		return refusal
-	var parts: PackedStringArray = []
-	var waiting := customer_queue.queue.size()
-	if is_instance_valid(_customer_being_served) and customer_queue.queue.has(_customer_being_served):
-		if _customer_being_served.was_mistake:
-			parts.append("%s is still waiting for a correction" % _customer_being_served.display_name)
-			waiting -= 1
-		elif teller_screen.has_uncompleted_transactions():
-			parts.append("%s's transaction isn't completed yet" % _customer_being_served.display_name)
-			waiting -= 1
-	if waiting > 0:
-		parts.append("%d %scustomer%s still waiting" % [waiting, "more " if parts.size() > 0 else "", "" if waiting == 1 else "s"])
-	var to_arrive := customers_still_to_arrive()
-	if to_arrive > 0:
-		parts.append("%d more customer%s still to arrive" % [to_arrive, "" if to_arrive == 1 else "s"])
-	if parts.is_empty() and is_instance_valid(_customer_being_served):
-		parts.append("still serving %s" % _customer_being_served.display_name)
-	return ", ".join(parts)
-
-## Clock-out frees every queued customer (CustomerQueue.end_shift()), so
-## whoever this visit was about to serve no longer exists — clear the
-## reference and the "Serving: X" UI rather than leaving them stale.
-func _on_teller_shift_clocked_out() -> void:
-	teller_desk_controller.customer_being_served = null
-	teller_screen.set_serving_customer(null)
-
-## Fires when CustomerQueue removes a customer whose patience ran out before
-## being served. If they happened to be whoever the desk interaction was
-## about to serve, clear that reference/UI — belt-and-suspenders, since the
-## tree being paused whenever the screen is actually open should already
-## prevent a customer mid-visit from reaching that state (see
-## CustomerNPC._process()'s doc comment).
-func _on_customer_abandoned(customer: CustomerNPC) -> void:
-	if _customer_being_served == customer:
-		teller_desk_controller.customer_being_served = null
-		teller_screen.set_serving_customer(null)
-	ScoreManager.add_shift_score(ABANDONMENT_SCORE_PENALTY)
-	ReputationManager.add_reputation(ABANDONMENT_REPUTATION_PENALTY)
-	teller_screen.note_customer_abandoned(ABANDONMENT_SCORE_PENALTY, ABANDONMENT_REPUTATION_PENALTY)
-	HistoryManager.add_record(
-		DecisionRecord.Role.TELLER,
-		"Customer abandoned the line: %s" % customer.display_name,
-		"Abandoned"
-	)
 
 ## Guarded against re-entry the same way _on_teller_desk_interacted() is —
 ## see that function's doc comment. A Branch Manager can't work the desk but
