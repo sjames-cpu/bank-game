@@ -57,6 +57,11 @@ var _arrivals_this_slot: int = 0
 
 var _elapsed: float = 0.0
 var _gap: float = 0.0
+## The business day the document-check rolls are counted for, and how many
+## decisions this desk has made that day (_next_check_rng(); never saved: a
+## day replayed from its start counts from 0 again).
+var _check_day: int = 0
+var _check_count: int = 0
 ## Paces arrivals (presentation only); never the global generator.
 var pace_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -122,7 +127,10 @@ func decide_next(application: LoanApplication = null) -> void:
 	# The documents first. A problem is caught (and the application rejected)
 	# unless the staff member misses it; a miss is decided on the figures.
 	var problem := not application.documents_check_out()
-	var docs_missed := problem and staff_doc_slips and _check_rng(application).randf() < staff.doc_miss_chance()
+	# One roll per decision, drawn whatever the application is, so the counter
+	# never depends on the applicant (see _next_check_rng()).
+	var check_roll := _next_check_rng().randf()
+	var docs_missed := problem and staff_doc_slips and check_roll < staff.doc_miss_chance()
 	var right := LoanApplication.DecisionType.REJECT if problem and not docs_missed else application.correct_decision(true)
 	var decision := right
 	# A caught problem is a rejection; otherwise the call on the figures can
@@ -156,11 +164,18 @@ func decide_next(application: LoanApplication = null) -> void:
 	staff_npc.say("%s: %s" % [LoanApplication.decision_type_label(decision), application.applicant_name], 3.0)
 	decision_made.emit(application, staff, correct)
 
-## Whether a staff member misses this applicant's document problem: rolled
-## from the career's seed and the applicant, never the global generator.
-func _check_rng(application: LoanApplication) -> RandomNumberGenerator:
+## Whether a staff member misses a document problem: rolled from the career's
+## seed, the business day, this desk and how many decisions it has made today,
+## never the global generator and nothing about the applicant (fair lending:
+## not the name, the look or the ID). Every decision takes the next roll, so a
+## day's rolls are the same however the applicants turn out.
+func _next_check_rng() -> RandomNumberGenerator:
+	if _check_day != GameClock.day:
+		_check_day = GameClock.day
+		_check_count = 0
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([LoanDeskManager.career_seed, "staff-check", slot_name, application.applicant_name, staff_npc.staff.staff_name])
+	rng.seed = hash([LoanDeskManager.career_seed, "staff-check", _check_day, slot_name, _check_count])
+	_check_count += 1
 	return rng
 
 static func _decision_amount(application: LoanApplication, decision: LoanApplication.DecisionType) -> float:
