@@ -238,7 +238,12 @@ func run_book(policy: String) -> Dictionary:
 		LoanBookManager.close_day(day)
 	assert_array(LoanBookManager.book).is_empty()
 	var stats: Dictionary = LoanBookManager.period_stats[LoanBookManager.PLAYER]
-	var rating := LoanBookManager.rate(stats)
+	# Every loan here is HIGH risk, so the rating's exposure part is 0 for every
+	# policy (servicing happens after the loan is made and cannot change it) and
+	# would cap them all at 10: what is compared is what servicing can change.
+	var serviced := stats.duplicate()
+	serviced.erase(LoanBookManager.RISKY_KEY)
+	var rating := LoanBookManager.rate(serviced)
 	return {"stats": stats.duplicate(), "settled": settled, "rating": rating, "loans": loans.size(), "score": ScoreManager.total_score}
 
 ## The same loans, all made on day 1 and worked on days 1 to 9 (two a day), then

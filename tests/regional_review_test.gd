@@ -265,9 +265,10 @@ func test_each_area_follows_its_weights() -> void:
 	VaultManager.out_of_range_days.append(RegionalManager.window_first_day + 1)
 	VaultManager.out_of_range_days.append(RegionalManager.window_first_day + RegionalManager.REVIEW_INTERVAL_DAYS) # after the window
 	RegionalManager.shipment_verdicts.assign([VaultManager.ShipmentVerdict.CORRECT, VaultManager.ShipmentVerdict.SERIOUS])
-	# Lending: 10 loans settled, 1 defaulted (10%: 88.2), $8,000 lost of
-	# $200,000 (4%: 100), 1 of 5 good applicants turned away (20%: 33.3):
-	# the average 73.9, capped at the weakest part + 10: 43.3.
+	# Lending: 10 loans settled, 1 defaulted (measured against the 40-loan
+	# floor: 2.5%: 100), $8,000 lost of $200,000 (1%: 100), 1 of 5 good
+	# applicants turned away (against the floor of 10: 10%: 71.4): the average
+	# 90.5, capped at the weakest part + 10: 81.4.
 	for pair: Array in [["on_time", 9.0], ["defaulted", 1.0], ["losses", 8000.0], ["settled_amount", 200000.0], ["good_seen", 5.0], ["turned_away", 1.0]]:
 		var key: String = pair[0]
 		var value: float = pair[1]
@@ -283,7 +284,7 @@ func test_each_area_follows_its_weights() -> void:
 		RegionalManager.AREA_VACANCY: 90.0,
 		RegionalManager.AREA_HIRING: 60.0,
 		RegionalManager.AREA_CASH: 70.0,
-		RegionalManager.AREA_LENDING: 100.0 / 3.0 + LoanBookManager.WEAKEST_PART_MARGIN,
+		RegionalManager.AREA_LENDING: 100.0 * (LoanConfig.TURNED_AWAY_BAD - 0.1) / LoanConfig.TURNED_AWAY_BAD + LoanBookManager.WEAKEST_PART_MARGIN,
 	}
 	var weighted := 0.0
 	for key: String in expected:
