@@ -457,8 +457,49 @@ func test_staff_misses_go_to_review() -> void:
 	var layout := layout_problems(bm.staff_review_screen.get_node("Panel") as Control)
 	assert_array(layout).override_failure_message("\n".join(layout)).is_empty()
 
+## Fair lending: whether a staff officer misses a document problem is rolled
+## from the career's seed, the day, the desk and how many decisions the desk has
+## made that day: nothing about the applicant. The same day's decisions with
+## identical finances and documents but another name, look, ID name and ID
+## portrait miss on exactly the same ones, and it still misses some and
+## catches some.
+func test_the_document_miss_roll_ignores_who_the_applicant_is() -> void:
+	var worker := room.get_node("LoanDeskWorker2") as NpcLoanDeskWorker
+	worker.staff_npc.staff.skill = 1
+	var originals: Array[LoanApplication] = []
+	var twins: Array[LoanApplication] = []
+	for i in 60:
+		var original := problem_applicant(i)
+		var twin: LoanApplication = original.duplicate()
+		twin.applicant_name = "Someone Else %d" % i
+		twin.applicant_look = (original.applicant_look + 3) % 12
+		twin.id_holder_name = twin.applicant_name
+		twin.id_portrait_look = (original.id_portrait_look + 5) % 12
+		twin.stub_name = twin.applicant_name
+		twin.statement_name = twin.applicant_name
+		originals.append(original)
+		twins.append(twin)
+	var first := _document_checks(worker, originals)
+	var second := _document_checks(worker, twins)
+	assert_array(second).is_equal(first)
+	# Not vacuous: at skill 1 some are caught and some missed.
+	assert_int(first.count(true)).is_between(1, 59)
+
+## The desk's decisions on `applications`, from the start of a day's count:
+## whether each was handled correctly (a caught problem), in order.
+func _document_checks(worker: NpcLoanDeskWorker, applications: Array[LoanApplication]) -> Array[bool]:
+	worker._check_day = -1
+	var outcomes: Array[bool] = []
+	var listener := func(_a: LoanApplication, _s: StaffMember, correct: bool) -> void: outcomes.append(correct)
+	worker.decision_made.connect(listener)
+	for application in applications:
+		worker.decide_next(application)
+	worker.decision_made.disconnect(listener)
+	return outcomes
+
 ## A clean, safe applicant whose documents have a problem (each named
-## differently, so each staff check is its own roll).
+## differently, which no longer matters to the roll: a desk's checks are
+## counted, see test_the_document_miss_roll_ignores_who_the_applicant_is).
 func problem_applicant(number: int) -> LoanApplication:
 	var kinds := [LoanApplication.DocProblem.OVERSTATED_INCOME, LoanApplication.DocProblem.STUB_NAME, LoanApplication.DocProblem.MISSING_STUB, LoanApplication.DocProblem.MISSING_STATEMENT]
 	var kind: LoanApplication.DocProblem = kinds[number % kinds.size()]
