@@ -204,3 +204,46 @@ const COLLECTIONS_WRONG_SCORE: int = -4
 ## recovered, and so on) after the line that counts the day's actions, then
 ## "… and N more".
 const SERVICING_MAX_RESULT_LINES: int = 3
+
+# --- the lending quality rating (LoanBookManager.rate()) ----------------------------
+## Each part scores 100 at or better than its GOOD figure and 0 at or worse than
+## its BAD one, linearly in between; the rating is the average of the rated
+## parts, never more than WEAKEST_PART_MARGIN above the weakest.
+## Defaults per loan settled.
+const DEFAULT_RATE_GOOD: float = 0.07
+const DEFAULT_RATE_BAD: float = 0.15
+## Losses per dollar settled.
+const LOSS_RATE_GOOD: float = 0.04
+const LOSS_RATE_BAD: float = 0.08
+## Good applicants turned away per good applicant seen (full marks at none).
+const TURNED_AWAY_BAD: float = 0.35
+## Defaults and losses are not rated at all until this many loans have settled in
+## the period: early in a career almost nothing has settled, and a handful of
+## loans says nothing about how the lender does. Until then the rating leans on
+## the turned-away and exposure parts.
+const MIN_SETTLED_TO_RATE: int = 10
+## Once they are rated, defaults and losses are measured against at least
+## MIN_SETTLED loans (and turned-away against MIN_GOOD_SEEN good applicants), so
+## a few settled loans can't swing the rating: 10 settled with one default
+## reads as 1 in 40, not 1 in 10. MIN_SETTLED_TO_RATE says when to start
+## looking; MIN_SETTLED is the size of the sample the figures are read against.
+const MIN_SETTLED: int = 40
+const MIN_GOOD_SEEN: int = 10
+## Exposure: the share of the dollars lent that went to loans booked as HIGH
+## risk or on documents that did not check out. Known when the loan is booked,
+## so it carries no luck of the draw. Rated only once EXPOSURE_MIN_LOANS loans
+## were made in the period.
+const EXPOSURE_GOOD: float = 0.05
+const EXPOSURE_BAD: float = 0.22
+const EXPOSURE_MIN_LOANS: int = 10
+## A report rated Sound or Strong on a book with at least this share of risky
+## dollars gets a caution line: good results on a risky book can be luck. (Exposure
+## caps a Sound report at about 12.6% risky, so a higher figure could never fire.)
+const CAUTION_RISKY_SHARE: float = 0.08
+## The score is never more than this above its weakest part: too lenient and too
+## strict are both costly, and neither is offset by doing the other well.
+const WEAKEST_PART_MARGIN: float = 10.0
+## The bands: the lowest score of each.
+const BAND_STRONG_MIN: float = 85.0
+const BAND_SOUND_MIN: float = 65.0
+const BAND_WEAK_MIN: float = 40.0

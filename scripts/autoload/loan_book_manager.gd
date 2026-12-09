@@ -95,27 +95,15 @@ const DAYS_LATE_CAUGHT_UP: int = 15
 const DAYS_LATE_DEFAULTING: int = 30
 
 ## --- the lending quality rating (rate()) ---
-## Defaults per loan settled: full marks up to GOOD, none from BAD. Losses per
-## dollar settled the same. Good applicants turned away per good applicant
-## seen: full marks at none, none from TURNED_AWAY_BAD. Small samples are
-## measured against at least MIN_SETTLED loans (and MIN_GOOD_SEEN good
-## applicants), so one unlucky default doesn't sink a careful lender.
-const DEFAULT_RATE_GOOD: float = 0.08
-const DEFAULT_RATE_BAD: float = 0.25
-const LOSS_RATE_GOOD: float = 0.04
-const LOSS_RATE_BAD: float = 0.12
-const TURNED_AWAY_BAD: float = 0.30
-const MIN_SETTLED: int = 10
-const MIN_GOOD_SEEN: int = 5
-## The score is never more than this above its weakest part (rate()): too
-## lenient and too strict are both costly, and neither is offset by doing the
-## other well.
-const WEAKEST_PART_MARGIN: float = 10.0
+## The thresholds are LoanConfig's (DEFAULT_RATE_*, LOSS_RATE_*, TURNED_AWAY_BAD,
+## the sample floors, EXPOSURE_*, WEAKEST_PART_MARGIN). The names below are kept
+## because the Regional review and its tests read them here.
+const WEAKEST_PART_MARGIN: float = LoanConfig.WEAKEST_PART_MARGIN
 
 enum Band { STRONG, SOUND, WEAK, POOR }
-const STRONG_MIN: float = 85.0
-const SOUND_MIN: float = 65.0
-const WEAK_MIN: float = 40.0
+const STRONG_MIN: float = LoanConfig.BAND_STRONG_MIN
+const SOUND_MIN: float = LoanConfig.BAND_SOUND_MIN
+const WEAK_MIN: float = LoanConfig.BAND_WEAK_MIN
 ## Score and Reputation per band (XP follows positive Score). Pitched at a
 ## single loan decision's range (+10 to -10): a period of good lending earns
 ## what a correct call does, a poor one costs nearly what the worst call does.
@@ -132,7 +120,14 @@ const STAT_KEYS: Array[String] = [
 	"settled_amount", "good_seen", "turned_away", "turned_away_amount",
 	# Secured loans made, what they lent and the value behind them.
 	"secured_made", "secured_lent", "secured_value",
+	# Dollars lent to HIGH-risk loans or on documents that did not check out
+	# (RISKY_KEY): there only once there is one (see _empty_stats()).
+	"risky_lent",
 ]
+## The one figure that has no entry until a risky loan is made (so a career that
+## never makes one saves exactly what it did before; save_data() leaves it out
+## while it is 0).
+const RISKY_KEY: String = "risky_lent"
 const PLAYER: String = "player"
 ## Who made a loan the player made.
 const PLAYER_MAKER: String = "You"
@@ -162,7 +157,8 @@ func reset() -> void:
 func _empty_stats() -> Dictionary:
 	var stats := {}
 	for key in STAT_KEYS:
-		stats[key] = 0.0
+		if key != RISKY_KEY:
+			stats[key] = 0.0
 	return stats
 
 # --- decisions ---------------------------------------------------------------------
@@ -222,6 +218,9 @@ func book_loan(borrower: String, purpose: String, amount: float, tier: LoanAppli
 	book.append(loan)
 	_add("made", 1.0, by_player)
 	_add("lent", amount, by_player)
+	# Exposure: known now, from the tier and the documents only.
+	if tier == LoanApplication.RiskTier.HIGH or not documents_ok:
+		_add(RISKY_KEY, amount, by_player)
 	if collateral_kind > LoanApplication.Collateral.NONE and collateral_value > 0.0:
 		_add("secured_made", 1.0, by_player)
 		_add("secured_lent", amount, by_player)
@@ -469,13 +468,16 @@ func stat(stats: Dictionary, key: String) -> float:
 	return 0.0
 
 ## The lending quality of `stats` (STAT_KEYS figures): {"rated", "score"
-## (0-100), "defaults", "losses", "turned_away" (each a part's score, or -1
-## when there was nothing to rate)}. Rated when anything was settled or a
-## good applicant was seen. The score is the average of the rated parts,
-## capped at the weakest part + WEAKEST_PART_MARGIN, so both extremes rate
-## Poor: approving everything (defaults 29, losses 25, nobody turned away
-## 100: 35) and turning every good applicant away (0); a careful lender rates
-## 100, a mostly sensible one with a few mistakes Sound (about 77).
+## (0-100), "defaults", "losses", "turned_away", "exposure" (each a part's score,
+## or -1 when there was nothing to rate)}. Defaults and losses are rated from
+## LoanConfig.MIN_SETTLED_TO_RATE settled loans and exposure from
+## LoanConfig.EXPOSURE_MIN_LOANS loans made; the score is rated when any part is.
+## It is the average of the rated parts, capped at the weakest part +
+## WEAKEST_PART_MARGIN (thresholds: LoanConfig), so both extremes rate Poor:
+## approving everything (defaults, and above all exposure to risky borrowers,
+## sink it) and turning every good applicant away (0); a careful lender rates
+## about 95-100, a mostly sensible one with a few mistakes Sound. run_report()
+## decides when a period is too early or too thin to rate at all.
 func rate(stats: Dictionary) -> Dictionary:
 	var settled := stat(stats, "on_time") + stat(stats, "late") + stat(stats, "defaulted")
 	var good_seen := stat(stats, "good_seen")
@@ -483,21 +485,25 @@ func rate(stats: Dictionary) -> Dictionary:
 	var defaults := -1.0
 	var losses := -1.0
 	var turned := -1.0
-	if settled > 0.0:
-		var default_rate := stat(stats, "defaulted") / maxf(settled, MIN_SETTLED)
-		defaults = _scale(default_rate, DEFAULT_RATE_GOOD, DEFAULT_RATE_BAD)
+	var exposure := -1.0
+	if settled >= LoanConfig.MIN_SETTLED_TO_RATE:
+		var default_rate := stat(stats, "defaulted") / maxf(settled, LoanConfig.MIN_SETTLED)
+		defaults = _scale(default_rate, LoanConfig.DEFAULT_RATE_GOOD, LoanConfig.DEFAULT_RATE_BAD)
 		parts.append(defaults)
 		var settled_amount := stat(stats, "settled_amount")
 		if settled_amount > 0.0:
-			var loss_rate := stat(stats, "losses") / settled_amount * settled / maxf(settled, MIN_SETTLED)
-			losses = _scale(loss_rate, LOSS_RATE_GOOD, LOSS_RATE_BAD)
+			var loss_rate := stat(stats, "losses") / settled_amount * settled / maxf(settled, LoanConfig.MIN_SETTLED)
+			losses = _scale(loss_rate, LoanConfig.LOSS_RATE_GOOD, LoanConfig.LOSS_RATE_BAD)
 			parts.append(losses)
 	if good_seen > 0.0:
-		var turned_rate := stat(stats, "turned_away") / maxf(good_seen, MIN_GOOD_SEEN)
-		turned = _scale(turned_rate, 0.0, TURNED_AWAY_BAD)
+		var turned_rate := stat(stats, "turned_away") / maxf(good_seen, LoanConfig.MIN_GOOD_SEEN)
+		turned = _scale(turned_rate, 0.0, LoanConfig.TURNED_AWAY_BAD)
 		parts.append(turned)
+	if stat(stats, "made") >= LoanConfig.EXPOSURE_MIN_LOANS and stat(stats, "lent") > 0.0:
+		exposure = _scale(stat(stats, RISKY_KEY) / stat(stats, "lent"), LoanConfig.EXPOSURE_GOOD, LoanConfig.EXPOSURE_BAD)
+		parts.append(exposure)
 	if parts.is_empty():
-		return {"rated": false, "score": 0.0, "defaults": defaults, "losses": losses, "turned_away": turned}
+		return {"rated": false, "score": 0.0, "defaults": defaults, "losses": losses, "turned_away": turned, "exposure": exposure}
 	var total := 0.0
 	var weakest := 100.0
 	for part in parts:
@@ -505,8 +511,8 @@ func rate(stats: Dictionary) -> Dictionary:
 		weakest = minf(weakest, part)
 	# The average, but never more than WEAKEST_PART_MARGIN above the weakest
 	# part: strength in one can't make up for failing another.
-	var score := minf(total / parts.size(), weakest + WEAKEST_PART_MARGIN)
-	return {"rated": true, "score": score, "defaults": defaults, "losses": losses, "turned_away": turned}
+	var score := minf(total / parts.size(), weakest + LoanConfig.WEAKEST_PART_MARGIN)
+	return {"rated": true, "score": score, "defaults": defaults, "losses": losses, "turned_away": turned, "exposure": exposure}
 
 ## 100 at or below `good`, 0 at or above `bad`, in between linearly.
 func _scale(value: float, good: float, bad: float) -> float:
@@ -561,7 +567,18 @@ func run_report(day: int) -> Dictionary:
 	if scope == "":
 		return {}
 	var rating := rate(stats)
-	var result := {"first_day": first, "last_day": day, "scope": scope, "stats": stats, "rating": rating}
+	# With loans made but too few settled to say how the lending is doing, the
+	# report shows its figures but gives no band and no consequence. With too few
+	# loans made it is rated on what can be measured (rate() leaves defaults, losses
+	# and exposure out) and, if even the good applicants seen are below their
+	# floor, not at all.
+	var settled := settled_count(stats)
+	var made := roundi(stat(stats, "made"))
+	var too_early := made >= LoanConfig.MIN_SETTLED_TO_RATE and settled < LoanConfig.MIN_SETTLED_TO_RATE
+	var too_few := made < LoanConfig.MIN_SETTLED_TO_RATE and settled < LoanConfig.MIN_SETTLED_TO_RATE and stat(stats, "good_seen") < LoanConfig.MIN_GOOD_SEEN
+	if too_early or too_few:
+		rating["rated"] = false
+	var result := {"first_day": first, "last_day": day, "scope": scope, "stats": stats, "rating": rating, "too_early": too_early, "too_few": too_few}
 	var score := 0
 	var reputation := 0
 	if rating["rated"]:
@@ -601,8 +618,20 @@ func secured_line(stats: Dictionary) -> String:
 	return "Secured loans: %d at an average %s loan-to-value (the lower it is, the less a default loses)" % [
 		secured, LoanApplication.percent(stat(stats, "secured_lent") / value)]
 
+## Loans settled in `stats` (on time, late then caught up, or defaulted).
+func settled_count(stats: Dictionary) -> int:
+	return roundi(stat(stats, "on_time") + stat(stats, "late") + stat(stats, "defaulted"))
+
+func too_early_text(stats: Dictionary) -> String:
+	var settled := settled_count(stats)
+	return "Only %d loan%s ha%s settled so far, too few to rate your lending yet." % [settled, "" if settled == 1 else "s", "s" if settled == 1 else "ve"]
+
 func report_rating_text(result: Dictionary) -> String:
 	var rating: Dictionary = result["rating"]
+	if result.get("too_early", false):
+		return "too early to rate"
+	if result.get("too_few", false):
+		return "too few applications to rate"
 	if not rating["rated"]:
 		return "not rated"
 	var band: Band = result["band"]
@@ -629,15 +658,42 @@ func report_body(result: Dictionary) -> String:
 		"",
 	]
 	lines.append_array(comments(result))
+	if result.get("too_early", false):
+		lines.append(too_early_text(stats))
+	elif result.get("too_few", false):
+		lines.append("Too few applications to rate your lending yet.")
+	elif caution_applies(result):
+		lines.append("Your results look good, but %s of the dollars %s lent went to borrowers who turned out to be high risk or whose documents did not check out. Good results on a risky book can be luck." % [LoanApplication.percent(risky_share_of(stats)), "the branch" if result["scope"] == BRANCH else "you"])
 	lines.append("")
 	lines.append("Both count: a lender who says yes to everyone loses money to defaults, and one who says no to everyone loses good business to other banks.")
 	lines.append("")
 	var rating: Dictionary = result["rating"]
 	if rating["rated"]:
 		lines.append("Result: %+d Score, %+d Reputation." % [result["score_change"], result["reputation_change"]])
+	elif result.get("too_early", false):
+		lines.append("Too early to rate, so no change to your record.")
+	elif result.get("too_few", false):
+		lines.append("Too few applications to rate, so no change to your record.")
 	else:
 		lines.append("Nothing to rate this period, so no change to your record.")
 	return "\n".join(lines)
+
+## The share of the dollars lent that went to HIGH-tier or documents-not-ok loans.
+func risky_share_of(stats: Dictionary) -> float:
+	var lent := stat(stats, "lent")
+	return stat(stats, RISKY_KEY) / lent if lent > 0.0 else 0.0
+
+## A rated Sound or Strong report on a book that was at least
+## LoanConfig.CAUTION_RISKY_SHARE risky dollars: good results that may be luck.
+func caution_applies(result: Dictionary) -> bool:
+	var rating: Dictionary = result["rating"]
+	if not rating["rated"] or not result.has("band"):
+		return false
+	var band: Band = result["band"]
+	if band != Band.SOUND and band != Band.STRONG:
+		return false
+	var stats: Dictionary = result["stats"]
+	return risky_share_of(stats) >= LoanConfig.CAUTION_RISKY_SHARE
 
 ## One line each on what went well or badly.
 func comments(result: Dictionary) -> PackedStringArray:
@@ -656,6 +712,9 @@ func comments(result: Dictionary) -> PackedStringArray:
 			lines.append("Too lenient: %d loan%s defaulted, writing off %s. Check total DTI, credit and the documents before lending." % [defaulted, "" if defaulted == 1 else "s", LoanApplication.dollars(stat(stats, "losses"))])
 		if unverified > 0:
 			lines.append("%d of the defaults %s on documents that were unverified or mismatched." % [unverified, "was" if unverified == 1 else "were"])
+	var exposure: float = rating.get("exposure", -1.0)
+	if exposure >= 0.0:
+		lines.append("%s of the dollars %s lent went to borrowers who turned out to be high risk or whose documents did not check out." % [LoanApplication.percent(risky_share_of(stats)), "the branch" if result.get("scope", PLAYER) == BRANCH else "you"])
 	var turned := roundi(stat(stats, "turned_away"))
 	if stat(stats, "good_seen") > 0.0:
 		if turned == 0:
@@ -676,10 +735,19 @@ func save_data() -> Dictionary:
 		"book": loans,
 		"next_loan_id": next_loan_id,
 		"period_first_day": period_first_day,
-		"period_stats": period_stats.duplicate(true),
+		"period_stats": _stats_to_save(),
 		"last_closed_day": last_closed_day,
 		"today_events": today_events.duplicate(true),
 	}
+
+## The period figures as saved: risky_lent only while it is above 0.
+func _stats_to_save() -> Dictionary:
+	var saved := period_stats.duplicate(true)
+	for scope: String in saved:
+		var stats: Dictionary = saved[scope]
+		if stat(stats, RISKY_KEY) <= 0.0:
+			stats.erase(RISKY_KEY)
+	return saved
 
 ## A save from before the loan book starts an empty one, its first period
 ## from the loaded day (call after GameClock and BusinessDay).
@@ -700,7 +768,8 @@ func load_data(data: Dictionary) -> void:
 		var from := SaveGame.dict_of(saved, scope)
 		var stats: Dictionary = period_stats[scope]
 		for key in STAT_KEYS:
-			stats[key] = SaveGame.float_of(from, key, 0.0)
+			if key != RISKY_KEY or from.has(key):
+				stats[key] = SaveGame.float_of(from, key, 0.0)
 	last_closed_day = maxi(0, SaveGame.int_of(data, "last_closed_day", 0))
 	for event in SaveGame.dicts_of(SaveGame.array_of(data, "today_events")):
 		today_events.append({"text": SaveGame.string_of(event, "text", ""), "by_player": SaveGame.bool_of(event, "by_player", false)})
