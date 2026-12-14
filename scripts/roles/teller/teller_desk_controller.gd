@@ -43,6 +43,9 @@ var customer_being_served: CustomerNPC = null
 ## _serve_current_customer()), so one visit can serve several people.
 var _customers_awaiting_farewell: Array[CustomerNPC] = []
 
+## The F5 debug preview of the security-entry cutscenes (made in setup()).
+var security_entry_preview: SecurityEntryPreview
+
 ## Phase 6a: the desk interaction remembers which customer was at the front
 ## of the line when the screen opened (passed to show_screen() so it can
 ## display "Serving: X"). That customer is only actually popped from the
@@ -85,6 +88,11 @@ func setup() -> void:
 	# Saved last, once the promotion and probation above have settled.
 	screen.shift_clocked_out.connect(room._on_shift_completed)
 	queue.customer_abandoned.connect(_on_customer_abandoned)
+	# The F5 debug preview of the security-entry cutscenes.
+	security_entry_preview = SecurityEntryPreview.new()
+	security_entry_preview.name = "SecurityEntryPreview"
+	security_entry_preview.room = room
+	add_child(security_entry_preview)
 
 ## The window, past the room's gates: the screen opens on whoever is at the
 ## front of the player's line (or "No customer waiting.").

@@ -1,0 +1,15 @@
+{
+	"steps": [
+		{"show": "staff_10", "side": "left"},
+		{"show": "player", "side": "right"},
+		{"say": "Morning. Before we open, we check the building. I go in first. You wait across the street.", "speaker": "Maria"},
+		{"say": "When it's safe, I'll raise the blind in the front window. No blind, you don't come in. You call for help.", "speaker": "Maria"},
+		{"hide": "staff_10"},
+		{"say": "Maria unlocks the door and goes inside. You wait across the street."},
+		{"wait": 1.5},
+		{"say": "The blind in the front window goes up. That's the all-clear."},
+		{"show": "staff_10", "side": "left"},
+		{"say": "All clear. Come on in.", "speaker": "Maria"},
+		{"fade": "out", "seconds": 0.5}
+	]
+}
