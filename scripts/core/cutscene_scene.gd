@@ -18,11 +18,48 @@ class_name CutsceneScene
 ## Characters are the game's own character art (KNOWN_CHARACTERS). Problems
 ## are collected in `errors`, each naming the file and the step in plain
 ## English; a scene with any error isn't played.
+##
+## A stage scene (in-world, played on a stage instead of with still
+## pictures) also has a "stage" (a CutsceneStage .tscn), "actors" (who is on
+## the stage: an id, a look from KNOWN_CHARACTERS and the named point they
+## start at) and optionally "walk_speed" (stage pixels a second,
+## DEFAULT_WALK_SPEED if left out). Its steps may also be:
+##
+##   {"walk": "maria", "to": ["pavement", "door_front"]}  walks through named
+##                                                   points ("to" may be one
+##                                                   name); the scene waits
+##                                                   for them unless
+##                                                   "wait": false
+##   {"go_in": "maria", "via": ["door_front"]}       walks (through "via", if
+##                                                   given) to the stage's
+##                                                   "door" point and is gone;
+##                                                   "wait": false as for walk
+##   {"come_out": "maria", "to": "door_front"}       back out of the door,
+##                                                   walking to "to"
+##   {"wait_for": ["maria", "player"]}               until they've stopped
+##                                                   walking ("everyone": all)
+##   {"prop": "blind", "state": "up"}                a prop changes state
+##
+## say, wait, fade and choice work in stage scenes too; show and hide (the
+## still pictures) don't. The stage is loaded while checking, so a point,
+## prop or state that doesn't exist is reported here, with the step.
 
 const STEP_TYPES: Array[String] = ["say", "show", "hide", "fade", "wait", "choice"]
 const SIDES: Array[String] = ["left", "right"]
 const FADES: Array[String] = ["in", "out"]
 const DEFAULT_FADE_SECONDS: float = 0.5
+
+## The steps only a stage scene has.
+const STAGE_STEP_TYPES: Array[String] = ["walk", "go_in", "come_out", "wait_for", "prop"]
+## Stage steps that move someone; these may carry "wait": false.
+const MOVING_STEPS: Array[String] = ["walk", "go_in", "come_out"]
+## The still-picture steps a stage scene doesn't use.
+const PICTURE_STEPS: Array[String] = ["show", "hide"]
+## Stage pixels a second (the room's staff walk at 110): a little slower,
+## like Stardew's.
+const DEFAULT_WALK_SPEED: float = 80.0
+## "wait_for": "everyone" waits for every actor.
+const EVERYONE: String = "everyone"
 
 ## Every character a scene may show: the player, the staff looks, the
 ## Regional Manager, the armored truck's guards and the customer looks.
@@ -41,6 +78,17 @@ var path: String = ""
 ## The checked steps, each with its "type" added.
 var steps: Array[Dictionary] = []
 var errors: PackedStringArray = []
+## A stage scene's stage (empty for a still-picture scene).
+var stage_path: String = ""
+var walk_speed: float = DEFAULT_WALK_SPEED
+## A stage scene's actors: {"id", "look", "at"}, in order.
+var actors: Array[Dictionary] = []
+
+## The stage's points and props (with their states), read while checking.
+var _stage_points: PackedStringArray = []
+var _stage_props: Dictionary = {}
+## While checking: actors on the stage, and those gone in at the door.
+var _gone: Array[String] = []
 
 ## The scene in `file_path`, checked.
 static func load_file(file_path: String) -> CutsceneScene:
@@ -69,6 +117,17 @@ static func frames_for(character: String) -> SpriteFrames:
 func is_valid() -> bool:
 	return errors.is_empty()
 
+## Whether this is a stage scene (in-world) rather than still pictures.
+func has_stage() -> bool:
+	return stage_path != ""
+
+## A stage scene's actor ids, in order.
+func actor_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for actor in actors:
+		ids.append(str(actor["id"]))
+	return ids
+
 ## The choice keys in the scene, with their defaults: what a skip returns
 ## for choices not yet answered.
 func choice_defaults() -> Dictionary:
@@ -87,6 +146,14 @@ func _check(data: Variant) -> void:
 		_error("must be an object with a \"steps\" list")
 		return
 	var root: Dictionary = data
+	if root.has("stage"):
+		if not _check_stage(root):
+			return
+	else:
+		for key: String in ["actors", "walk_speed"]:
+			if root.has(key):
+				_error("\"%s\" only works in a scene with a \"stage\"" % key)
+				return
 	var list: Variant = root.get("steps")
 	if not list is Array:
 		_error("needs a \"steps\" list")
@@ -103,15 +170,30 @@ func _check(data: Variant) -> void:
 			_error("must be an object, like {\"say\": \"...\"}", i)
 			continue
 		var step: Dictionary = raw
+		var known_types: Array[String] = STEP_TYPES.duplicate()
+		known_types.append_array(STAGE_STEP_TYPES)
 		var types: Array[String] = []
-		for type in STEP_TYPES:
+		for type in known_types:
 			if step.has(type):
 				types.append(type)
+		# "wait": false on a step that moves someone is an option, not a wait.
+		if types.has("wait") and step.get("wait") is bool:
+			for moving in MOVING_STEPS:
+				if types.has(moving):
+					types.erase("wait")
+					break
 		if types.is_empty():
-			_error("unknown step type (keys: %s); use one of %s" % [", ".join(PackedStringArray(step.keys())), ", ".join(PackedStringArray(STEP_TYPES))], i)
+			var listed := known_types if has_stage() else STEP_TYPES
+			_error("unknown step type (keys: %s); use one of %s" % [", ".join(PackedStringArray(step.keys())), ", ".join(PackedStringArray(listed))], i)
 			continue
 		if types.size() > 1:
 			_error("has more than one step type (%s); use one per step" % ", ".join(PackedStringArray(types)), i)
+			continue
+		if not has_stage() and STAGE_STEP_TYPES.has(types[0]):
+			_error("\"%s\" only works in a scene with a \"stage\"" % types[0], i)
+			continue
+		if has_stage() and PICTURE_STEPS.has(types[0]):
+			_error("\"%s\" isn't used in a stage scene: put characters on the stage with \"actors\"" % types[0], i)
 			continue
 		var checked := step.duplicate(true)
 		checked["type"] = types[0]
@@ -186,6 +268,172 @@ func _check_step(type: String, step: Dictionary, i: int, on_screen: Array[String
 				return false
 			step["default"] = 0 if picked == 0.0 else 1
 			choice_keys.append(key)
+		"walk":
+			var walker: Variant = _present_actor(step.get("walk"), "walk", i)
+			if walker == null:
+				return false
+			var route: Variant = _point_list(step.get("to"), "to", i, true)
+			if route == null:
+				return false
+			step["to"] = route
+			if not _check_wait_option(step, i):
+				return false
+		"go_in":
+			var goer: Variant = _present_actor(step.get("go_in"), "go_in", i)
+			if goer == null:
+				return false
+			if not _stage_points.has(CutsceneStage.DOOR_POINT):
+				_error("the stage has no \"%s\" point to go in at" % CutsceneStage.DOOR_POINT, i)
+				return false
+			var via: Variant = _point_list(step.get("via", []), "via", i, false)
+			if via == null:
+				return false
+			step["via"] = via
+			if not _check_wait_option(step, i):
+				return false
+			_gone.append(str(goer))
+		"come_out":
+			var comer: Variant = step.get("come_out")
+			if not _is_text(comer) or not actor_ids().has(str(comer)):
+				_error("unknown actor \"%s\"; the scene's actors are %s" % [str(comer), ", ".join(actor_ids())], i)
+				return false
+			if not _gone.has(str(comer)):
+				_error("\"%s\" hasn't gone in, so can't come out" % str(comer), i)
+				return false
+			if not _stage_points.has(CutsceneStage.DOOR_POINT):
+				_error("the stage has no \"%s\" point to come out of" % CutsceneStage.DOOR_POINT, i)
+				return false
+			var out_route: Variant = _point_list(step.get("to"), "to", i, true)
+			if out_route == null:
+				return false
+			step["to"] = out_route
+			if not _check_wait_option(step, i):
+				return false
+			_gone.erase(str(comer))
+		"wait_for":
+			var who: Variant = step.get("wait_for")
+			var who_list: Array = who if who is Array else []
+			if who is String and who == EVERYONE:
+				pass
+			elif not who_list.is_empty():
+				for waited: Variant in who_list:
+					if not _is_text(waited) or not actor_ids().has(str(waited)):
+						_error("unknown actor \"%s\"; the scene's actors are %s" % [str(waited), ", ".join(actor_ids())], i)
+						return false
+			else:
+				_error("\"wait_for\" needs a list of actors, or \"%s\"" % EVERYONE, i)
+				return false
+		"prop":
+			var prop_name: Variant = step.get("prop")
+			if not _is_text(prop_name) or not _stage_props.has(str(prop_name).to_lower()):
+				_error("unknown prop \"%s\"; the stage's props are %s" % [str(prop_name), ", ".join(PackedStringArray(_stage_props.keys()))], i)
+				return false
+			var states: PackedStringArray = _stage_props[str(prop_name).to_lower()]
+			var state: Variant = step.get("state")
+			if not _is_text(state) or not states.has(str(state).to_lower()):
+				_error("the prop \"%s\" has no state \"%s\"; its states are %s" % [str(prop_name), str(state), ", ".join(states)], i)
+				return false
+	return true
+
+## Reads "stage", "walk_speed" and "actors"; false (with an error) if
+## anything is wrong, when the steps aren't checked.
+func _check_stage(root: Dictionary) -> bool:
+	var stage_value: Variant = root.get("stage")
+	if not _is_text(stage_value):
+		_error("\"stage\" must be the path of a stage scene (.tscn)")
+		return false
+	var stage_file: String = stage_value
+	if not ResourceLoader.exists(stage_file):
+		_error("the stage \"%s\" doesn't exist" % stage_file)
+		return false
+	var packed := load(stage_file) as PackedScene
+	if packed == null:
+		_error("the stage \"%s\" isn't a scene (.tscn)" % stage_file)
+		return false
+	var instance := packed.instantiate()
+	var stage := instance as CutsceneStage
+	if stage == null:
+		instance.free()
+		_error("the stage \"%s\" must use CutsceneStage (scripts/core/cutscene_stage.gd)" % stage_file)
+		return false
+	_stage_points = stage.point_names()
+	_stage_props = stage.prop_states()
+	stage.free()
+	stage_path = stage_file
+	if root.has("walk_speed"):
+		var speed := _number(root.get("walk_speed"))
+		if speed <= 0.0:
+			_error("\"walk_speed\" must be a number above 0 (stage pixels a second)")
+			return false
+		walk_speed = speed
+	var list: Variant = root.get("actors")
+	var actor_list: Array = list if list is Array else []
+	if actor_list.is_empty():
+		_error("a stage scene needs \"actors\": a list like {\"id\": \"maria\", \"look\": \"staff_10\", \"at\": \"door\"}")
+		return false
+	for raw: Variant in actor_list:
+		if not raw is Dictionary:
+			_error("each actor must be an object like {\"id\": \"maria\", \"look\": \"staff_10\", \"at\": \"door\"}")
+			return false
+		var actor: Dictionary = raw
+		var actor_id: Variant = actor.get("id")
+		if not _is_text(actor_id) or actor_id == EVERYONE:
+			_error("each actor needs an \"id\" (a name for the steps to use; not \"%s\")" % EVERYONE)
+			return false
+		if actor_ids().has(str(actor_id)):
+			_error("the actor \"%s\" is listed twice" % str(actor_id))
+			return false
+		var look: Variant = actor.get("look")
+		if not look is String or not KNOWN_CHARACTERS.has(look):
+			_error("the actor \"%s\" has an unknown look \"%s\"; use one of %s" % [str(actor_id), str(look), ", ".join(PackedStringArray(KNOWN_CHARACTERS))])
+			return false
+		var at: Variant = actor.get("at")
+		if not _is_text(at) or not _stage_points.has(str(at)):
+			_error("the actor \"%s\" starts at an unknown point \"%s\"; the stage's points are %s" % [str(actor_id), str(at), ", ".join(_stage_points)])
+			return false
+		actors.append({"id": str(actor_id), "look": str(look), "at": str(at)})
+	return true
+
+## The actor a step names, if they're on the stage (not gone in); else null,
+## with an error.
+func _present_actor(value: Variant, field: String, i: int) -> Variant:
+	if not _is_text(value) or not actor_ids().has(str(value)):
+		_error("unknown actor \"%s\"; the scene's actors are %s" % [str(value), ", ".join(actor_ids())], i)
+		return null
+	if _gone.has(str(value)):
+		_error("\"%s\" has gone in, so can't \"%s\" (use \"come_out\" first)" % [str(value), field], i)
+		return null
+	return str(value)
+
+## A point name or a list of them, as a list; null (with an error) if any
+## isn't one of the stage's points, or if `needed` and there are none.
+func _point_list(value: Variant, field: String, i: int, needed: bool) -> Variant:
+	var names: Array = []
+	if value is String:
+		names = [value]
+	elif value is Array:
+		names = value
+	else:
+		_error("\"%s\" must be a point's name or a list of them" % field, i)
+		return null
+	if needed and names.is_empty():
+		_error("\"%s\" needs at least one point" % field, i)
+		return null
+	var checked: Array = []
+	for point: Variant in names:
+		if not _is_text(point) or not _stage_points.has(str(point)):
+			_error("unknown point \"%s\"; the stage's points are %s" % [str(point), ", ".join(_stage_points)], i)
+			return null
+		checked.append(str(point))
+	return checked
+
+## "wait" on a moving step: true or false (true if left out).
+func _check_wait_option(step: Dictionary, i: int) -> bool:
+	if not step.has("wait"):
+		step["wait"] = true
+	elif not step.get("wait") is bool:
+		_error("\"wait\" here must be true or false", i)
+		return false
 	return true
 
 static func _is_text(value: Variant) -> bool:

@@ -1,0 +1,53 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/cutscene_stage.gd" id="1_stage"]
+[ext_resource type="Script" path="res://scripts/core/cutscene_prop.gd" id="2_prop"]
+
+[node name="TestStage" type="Node2D"]
+script = ExtResource("1_stage")
+
+[node name="Art" type="Node2D" parent="."]
+
+[node name="Ground" type="ColorRect" parent="Art"]
+offset_left = -400.0
+offset_top = -250.0
+offset_right = 400.0
+offset_bottom = 250.0
+color = Color(0.4, 0.45, 0.35, 1)
+
+[node name="Points" type="Node2D" parent="."]
+
+[node name="start" type="Marker2D" parent="Points"]
+position = Vector2(-60, 40)
+
+[node name="left" type="Marker2D" parent="Points"]
+position = Vector2(-100, 40)
+
+[node name="right" type="Marker2D" parent="Points"]
+position = Vector2(60, 40)
+
+[node name="up" type="Marker2D" parent="Points"]
+position = Vector2(-60, -20)
+
+[node name="door" type="Marker2D" parent="Points"]
+position = Vector2(0, -50)
+
+[node name="Props" type="Node2D" parent="."]
+
+[node name="Lamp" type="Node2D" parent="Props"]
+script = ExtResource("2_prop")
+
+[node name="Off" type="ColorRect" parent="Props/Lamp"]
+offset_left = 40.0
+offset_top = -80.0
+offset_right = 50.0
+offset_bottom = -70.0
+color = Color(0.2, 0.2, 0.2, 1)
+
+[node name="On" type="ColorRect" parent="Props/Lamp"]
+visible = false
+offset_left = 40.0
+offset_top = -80.0
+offset_right = 50.0
+offset_bottom = -70.0
+color = Color(1, 0.9, 0.4, 1)

@@ -18,6 +18,8 @@ const PANEL_WIDTH: float = 640.0
 ## The dialogue and choice boxes' bottom edge, above the window's bottom.
 const PANEL_BOTTOM_MARGIN: float = 64.0
 const CHARACTER_SCALE: float = 8.0
+## A stage scene's stage is drawn at this scale (like the room's 2x).
+const STAGE_SCALE: int = 2
 ## Where characters stand (their feet near the dialogue box).
 const SIDE_POSITIONS: Dictionary = {"left": Vector2(330, 360), "right": Vector2(822, 360)}
 
@@ -35,6 +37,11 @@ var yes_button: Button
 var no_button: Button
 ## Characters on screen, by name.
 var characters: Dictionary[String, AnimatedSprite2D] = {}
+## A stage scene's stage, in its own small world (show_stage()); null for a
+## still-picture scene.
+var stage_viewport: SubViewport = null
+var stage: CutsceneStage = null
+var _root: Control
 var _stage: Control
 
 func _init() -> void:
@@ -45,6 +52,7 @@ func _init() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = load("res://themes/banking_theme.tres")
 	add_child(root)
+	_root = root
 	_stage = Control.new()
 	_stage.name = "Stage"
 	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -202,6 +210,31 @@ func hide_character(character: String) -> void:
 	if sprite != null:
 		sprite.queue_free()
 	characters.erase(character)
+
+## A stage scene: shows `stage_scene` (a CutsceneStage) under the fade and
+## the boxes, in a small world of its own (a SubViewport) drawn at
+## STAGE_SCALE with nearest-pixel filtering, so the pixel art is as crisp as
+## the room at 2x. It fills the window: a larger window shows more of the
+## stage, never the game behind. Starts on black.
+func show_stage(stage_scene: PackedScene) -> CutsceneStage:
+	var container := SubViewportContainer.new()
+	container.name = "StageView"
+	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.stretch = true
+	container.stretch_shrink = STAGE_SCALE
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(container)
+	_root.move_child(container, 0)
+	stage_viewport = SubViewport.new()
+	stage_viewport.name = "Stage"
+	stage_viewport.snap_2d_transforms_to_pixel = true
+	stage_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	container.add_child(stage_viewport)
+	stage = stage_scene.instantiate() as CutsceneStage
+	stage_viewport.add_child(stage)
+	set_fade(1.0)
+	return stage
 
 func fade_alpha() -> float:
 	return fade.color.a

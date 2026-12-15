@@ -20,8 +20,23 @@ extends Node
 ## - Esc (SKIP_ACTION) or the Skip button asks "Skip this scene?" (the scene
 ##   stays paused while asking): Yes ends it at once, every choice not yet
 ##   answered taking its default; No carries on where it was.
-## Characters stand still on the cutscene screen (walking isn't supported in
-## version 1).
+## Characters stand still on the cutscene screen in a still-picture scene.
+##
+## A stage scene (CutsceneScene.has_stage()) is played in-world instead: its
+## stage (a CutsceneStage) is shown over the paused game in a small world of
+## its own, drawn at 2x (CutsceneView.show_stage()), starting on black, and
+## its actors (CutsceneActor) stand at their points, walk, go in and come out
+## of the door, while props change state. The game stays paused, so the
+## actors move without physics, all on this player's one clock: step_time()
+## moves every walking actor (during any step, a line or a fade included)
+## and then the step on screen. Tests set `manual` and call step_time()
+## themselves. The text box, the skip question, the fades and the slot hold
+## are the same as for a still-picture scene, and every ending goes through
+## the one _finish().
+##
+## play(path, {"cast": {"staff_1": "staff_04", "staff_6": ""}}) changes an
+## actor's look for this play, or leaves them out with "": steps for an
+## actor who isn't there are skipped, and nobody waits for them.
 
 signal finished(result: Dictionary)
 ## Each step as it starts (tests, and anything that wants to follow along).
@@ -47,6 +62,19 @@ var _confirming: bool = false
 ## The result of the last scene that finished (what finished gave).
 var last_result: Dictionary = {}
 
+## Tests step the player by hand (step_time()) instead of _process().
+var manual: bool = false
+## A stage scene's actors on the stage, by id (actors left out by the cast
+## aren't here).
+var actors: Dictionary[String, CutsceneActor] = {}
+## A stage scene's stage (null otherwise).
+var stage: CutsceneStage = null
+## The stage's clock: seconds of this scene so far (breathing follows it).
+var clock: float = 0.0
+## The actors the step on screen waits for (a walk, go_in, come_out or
+## wait_for step).
+var _waiting_for: Array[String] = []
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -54,13 +82,14 @@ func is_playing() -> bool:
 	return _scene != null
 
 ## Plays the scene in `path` and returns its result (see the class doc).
-func play(path: String) -> Dictionary:
+## `options` may hold a "cast" for a stage scene (see the class doc).
+func play(path: String, options: Dictionary = {}) -> Dictionary:
 	var scene := CutsceneScene.load_file(path)
 	if not scene.is_valid():
 		for error in scene.errors:
 			push_warning("Cutscene not played: %s" % error)
 		return {"skipped": false, "choices": {}, "errors": scene.errors}
-	if not start(scene):
+	if not start(scene, options):
 		return {"skipped": false, "choices": {}, "errors": PackedStringArray(["another cutscene is playing"])}
 	# A scene of instant steps only (show, hide, a 0-second fade) has already
 	# finished.
@@ -71,7 +100,7 @@ func play(path: String) -> Dictionary:
 
 ## Starts a checked scene without waiting for it (finished gives the
 ## result). False if it can't start: not valid, or one is already playing.
-func start(scene: CutsceneScene) -> bool:
+func start(scene: CutsceneScene, options: Dictionary = {}) -> bool:
 	if is_playing() or not scene.is_valid():
 		return false
 	_scene = scene
@@ -87,9 +116,36 @@ func start(scene: CutsceneScene) -> bool:
 	view.option_chosen.connect(choose)
 	view.skip_pressed.connect(request_skip)
 	view.skip_answered.connect(answer_skip)
+	if scene.has_stage():
+		_build_stage(scene, options)
 	_index = -1
 	_next_step()
 	return true
+
+## Shows the stage (on black) and puts each actor at their point, in the
+## look the cast gives them, if any ("" leaves them out).
+func _build_stage(scene: CutsceneScene, options: Dictionary) -> void:
+	clock = 0.0
+	stage = view.show_stage(load(scene.stage_path) as PackedScene)
+	var cast: Dictionary = options.get("cast", {}) if options.get("cast", {}) is Dictionary else {}
+	var placed := 0
+	for actor in scene.actors:
+		var actor_id: String = actor["id"]
+		var look: String = actor["look"]
+		if cast.has(actor_id):
+			var cast_look := str(cast[actor_id])
+			if cast_look == "":
+				continue
+			if CutsceneScene.KNOWN_CHARACTERS.has(cast_look):
+				look = cast_look
+			else:
+				push_warning("Cutscene cast: unknown look \"%s\" for \"%s\"; keeping \"%s\"." % [cast_look, actor_id, look])
+		var character := CutsceneActor.make(actor_id, CutsceneScene.frames_for(look), stage.point(str(actor["at"])))
+		character.speed = scene.walk_speed
+		character.phase = fposmod(float(placed) * CharacterMotion.PHASE_SPREAD * CharacterMotion.BREATH_PERIOD, CharacterMotion.BREATH_PERIOD)
+		stage.actors_node().add_child(character)
+		actors[actor_id] = character
+		placed += 1
 
 ## The step on screen now (-1 when nothing plays).
 func current_index() -> int:
@@ -153,7 +209,25 @@ static func _is_click(event: InputEvent) -> bool:
 	return mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
 
 func _process(delta: float) -> void:
-	if not is_playing() or _confirming or _time_left < 0.0:
+	if not manual:
+		step_time(delta)
+
+## One tick of `delta` seconds: a stage's actors walk and breathe, then the
+## step on screen moves on if its time is up or everyone it waits for has
+## arrived. Nothing moves while "Skip this scene?" is asked.
+func step_time(delta: float) -> void:
+	if not is_playing() or _confirming:
+		return
+	if stage != null:
+		clock += delta
+		var effects_on := EffectsSetting.is_on()
+		for character: CutsceneActor in actors.values():
+			character.step(delta, clock, effects_on)
+		if not _waiting_for.is_empty():
+			if _arrived():
+				_next_step()
+			return
+	if _time_left < 0.0:
 		return
 	_time_left -= delta
 	if current_type() == "fade":
@@ -170,6 +244,7 @@ func _next_step() -> void:
 		return
 	var step := _scene.steps[_index]
 	var type: String = step["type"]
+	_waiting_for.clear()
 	step_started.emit(_index, type)
 	match type:
 		"say":
@@ -196,6 +271,59 @@ func _next_step() -> void:
 		"choice":
 			var options: Array = step["options"]
 			view.show_choice(str(step["prompt"]), str(options[0]), str(options[1]))
+		"walk", "go_in", "come_out":
+			var actor_id := str(step[type])
+			var character: CutsceneActor = actors.get(actor_id)
+			if character == null:
+				_next_step() # left out by the cast
+				return
+			if type == "walk":
+				character.walk_route(_points(step["to"]))
+			elif type == "go_in":
+				var route := _points(step["via"])
+				route.append(stage.point(CutsceneStage.DOOR_POINT))
+				character.go_in(route)
+			else:
+				character.come_out(stage.point(CutsceneStage.DOOR_POINT), _points(step["to"]))
+			if step["wait"]:
+				_wait_for([actor_id])
+			else:
+				_next_step()
+		"wait_for":
+			var who: Variant = step["wait_for"]
+			var ids: Array[String] = []
+			if who is Array:
+				for waited: Variant in who:
+					ids.append(str(waited))
+			else:
+				ids.assign(actors.keys())
+			_wait_for(ids)
+		"prop":
+			stage.get_prop(str(step["prop"])).set_state(str(step["state"]))
+			_next_step()
+
+## Waits for the actors in `ids` who are on the stage to stop walking (at
+## once, if they already have).
+func _wait_for(ids: Array[String]) -> void:
+	for actor_id in ids:
+		if actors.has(actor_id):
+			_waiting_for.append(actor_id)
+	if _arrived():
+		_waiting_for.clear()
+		_next_step()
+
+func _arrived() -> bool:
+	for actor_id in _waiting_for:
+		if actors[actor_id].is_walking():
+			return false
+	return true
+
+## The stage positions of the points named in `names`.
+func _points(names: Variant) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for point_name: Variant in names:
+		points.append(stage.point(str(point_name)))
+	return points
 
 func _finish(skipped: bool) -> void:
 	var result_choices := _scene.choice_defaults()
@@ -205,6 +333,9 @@ func _finish(skipped: bool) -> void:
 	_index = -1
 	_time_left = -1.0
 	_confirming = false
+	_waiting_for.clear()
+	actors.clear()
+	stage = null
 	if is_instance_valid(view):
 		view.queue_free()
 	view = null
