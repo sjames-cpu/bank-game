@@ -233,8 +233,21 @@ func show_stage(stage_scene: PackedScene) -> CutsceneStage:
 	container.add_child(stage_viewport)
 	stage = stage_scene.instantiate() as CutsceneStage
 	stage_viewport.add_child(stage)
+	# Like the boxes, the stage lines up with the 648 px design height: its
+	# (0, 0) is the centre of the window's top 648 px, so a taller window
+	# shows more ground below and nobody slips under the text box.
+	var camera := stage.get_node_or_null(CutsceneStage.CAMERA_NODE) as Camera2D
+	if camera != null:
+		camera.offset.y = stage_camera_offset()
 	set_fade(1.0)
 	return stage
+
+## How far down the stage's camera looks, in stage pixels, so the stage's
+## (0, 0) is at the centre of the design height (0 for a 648 px window).
+func stage_camera_offset() -> float:
+	var design_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", 648)
+	var window_height := get_viewport().get_visible_rect().size.y
+	return (window_height - minf(window_height, design_height)) / 2.0 / STAGE_SCALE
 
 func fade_alpha() -> float:
 	return fade.color.a

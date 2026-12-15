@@ -1,0 +1,555 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/cutscene_stage.gd" id="1_stage"]
+[ext_resource type="Script" path="res://scripts/core/cutscene_prop.gd" id="2_prop"]
+
+[node name="BankFront" type="Node2D"]
+script = ExtResource("1_stage")
+
+[node name="Art" type="Node2D" parent="."]
+
+[node name="Grass" type="ColorRect" parent="Art"]
+offset_left = -2000.0
+offset_top = -2000.0
+offset_right = 2000.0
+offset_bottom = 2000.0
+mouse_filter = 2
+color = Color(0.435, 0.561, 0.333, 1)
+
+[node name="Street" type="ColorRect" parent="Art"]
+offset_left = -2000.0
+offset_top = 70.0
+offset_right = 2000.0
+offset_bottom = 2000.0
+mouse_filter = 2
+color = Color(0.290, 0.302, 0.322, 1)
+
+[node name="Kerb" type="ColorRect" parent="Art"]
+offset_left = -2000.0
+offset_top = 62.0
+offset_right = 2000.0
+offset_bottom = 70.0
+mouse_filter = 2
+color = Color(0.725, 0.706, 0.659, 1)
+
+[node name="StreetLine1" type="ColorRect" parent="Art"]
+offset_left = -300.0
+offset_top = 114.0
+offset_right = -276.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine2" type="ColorRect" parent="Art"]
+offset_left = -252.0
+offset_top = 114.0
+offset_right = -228.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine3" type="ColorRect" parent="Art"]
+offset_left = -204.0
+offset_top = 114.0
+offset_right = -180.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine4" type="ColorRect" parent="Art"]
+offset_left = -156.0
+offset_top = 114.0
+offset_right = -132.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine5" type="ColorRect" parent="Art"]
+offset_left = -108.0
+offset_top = 114.0
+offset_right = -84.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine6" type="ColorRect" parent="Art"]
+offset_left = -60.0
+offset_top = 114.0
+offset_right = -36.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine7" type="ColorRect" parent="Art"]
+offset_left = -12.0
+offset_top = 114.0
+offset_right = 12.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine8" type="ColorRect" parent="Art"]
+offset_left = 36.0
+offset_top = 114.0
+offset_right = 60.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine9" type="ColorRect" parent="Art"]
+offset_left = 84.0
+offset_top = 114.0
+offset_right = 108.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine10" type="ColorRect" parent="Art"]
+offset_left = 132.0
+offset_top = 114.0
+offset_right = 156.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine11" type="ColorRect" parent="Art"]
+offset_left = 180.0
+offset_top = 114.0
+offset_right = 204.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine12" type="ColorRect" parent="Art"]
+offset_left = 228.0
+offset_top = 114.0
+offset_right = 252.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="StreetLine13" type="ColorRect" parent="Art"]
+offset_left = 276.0
+offset_top = 114.0
+offset_right = 300.0
+offset_bottom = 118.0
+mouse_filter = 2
+color = Color(0.910, 0.827, 0.416, 1)
+
+[node name="ParkingLot" type="ColorRect" parent="Art"]
+offset_left = -2000.0
+offset_top = -2000.0
+offset_right = -100.0
+offset_bottom = 62.0
+mouse_filter = 2
+color = Color(0.365, 0.376, 0.400, 1)
+
+[node name="BayLine1" type="ColorRect" parent="Art"]
+offset_left = -282.0
+offset_top = -162.0
+offset_right = -280.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.863, 0.863, 0.824, 1)
+
+[node name="BayLine2" type="ColorRect" parent="Art"]
+offset_left = -248.0
+offset_top = -162.0
+offset_right = -246.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.863, 0.863, 0.824, 1)
+
+[node name="BayLine3" type="ColorRect" parent="Art"]
+offset_left = -214.0
+offset_top = -162.0
+offset_right = -212.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.863, 0.863, 0.824, 1)
+
+[node name="BayLine4" type="ColorRect" parent="Art"]
+offset_left = -180.0
+offset_top = -162.0
+offset_right = -178.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.863, 0.863, 0.824, 1)
+
+[node name="BayLine5" type="ColorRect" parent="Art"]
+offset_left = -146.0
+offset_top = -162.0
+offset_right = -144.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.863, 0.863, 0.824, 1)
+
+[node name="Car1" type="ColorRect" parent="Art"]
+offset_left = -278.0
+offset_top = -156.0
+offset_right = -252.0
+offset_bottom = -110.0
+mouse_filter = 2
+color = Color(0.702, 0.255, 0.227, 1)
+
+[node name="Car1Windscreen" type="ColorRect" parent="Art"]
+offset_left = -275.0
+offset_top = -128.0
+offset_right = -255.0
+offset_bottom = -120.0
+mouse_filter = 2
+color = Color(0.169, 0.204, 0.251, 1)
+
+[node name="Car1Roof" type="ColorRect" parent="Art"]
+offset_left = -274.0
+offset_top = -146.0
+offset_right = -256.0
+offset_bottom = -130.0
+mouse_filter = 2
+color = Color(0.000, 0.000, 0.000, 0.12)
+
+[node name="Car2" type="ColorRect" parent="Art"]
+offset_left = -244.0
+offset_top = -156.0
+offset_right = -218.0
+offset_bottom = -110.0
+mouse_filter = 2
+color = Color(0.239, 0.373, 0.620, 1)
+
+[node name="Car2Windscreen" type="ColorRect" parent="Art"]
+offset_left = -241.0
+offset_top = -128.0
+offset_right = -221.0
+offset_bottom = -120.0
+mouse_filter = 2
+color = Color(0.169, 0.204, 0.251, 1)
+
+[node name="Car2Roof" type="ColorRect" parent="Art"]
+offset_left = -240.0
+offset_top = -146.0
+offset_right = -222.0
+offset_bottom = -130.0
+mouse_filter = 2
+color = Color(0.000, 0.000, 0.000, 0.12)
+
+[node name="Car3" type="ColorRect" parent="Art"]
+offset_left = -176.0
+offset_top = -156.0
+offset_right = -150.0
+offset_bottom = -110.0
+mouse_filter = 2
+color = Color(0.894, 0.886, 0.863, 1)
+
+[node name="Car3Windscreen" type="ColorRect" parent="Art"]
+offset_left = -173.0
+offset_top = -128.0
+offset_right = -153.0
+offset_bottom = -120.0
+mouse_filter = 2
+color = Color(0.169, 0.204, 0.251, 1)
+
+[node name="Car3Roof" type="ColorRect" parent="Art"]
+offset_left = -172.0
+offset_top = -146.0
+offset_right = -154.0
+offset_bottom = -130.0
+mouse_filter = 2
+color = Color(0.000, 0.000, 0.000, 0.12)
+
+[node name="Pavement" type="ColorRect" parent="Art"]
+offset_left = -100.0
+offset_top = -70.0
+offset_right = 2000.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.784, 0.761, 0.706, 1)
+
+[node name="PavingJoint1" type="ColorRect" parent="Art"]
+offset_left = -100.0
+offset_top = -70.0
+offset_right = -99.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint2" type="ColorRect" parent="Art"]
+offset_left = -60.0
+offset_top = -70.0
+offset_right = -59.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint3" type="ColorRect" parent="Art"]
+offset_left = -20.0
+offset_top = -70.0
+offset_right = -19.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint4" type="ColorRect" parent="Art"]
+offset_left = 20.0
+offset_top = -70.0
+offset_right = 21.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint5" type="ColorRect" parent="Art"]
+offset_left = 60.0
+offset_top = -70.0
+offset_right = 61.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint6" type="ColorRect" parent="Art"]
+offset_left = 100.0
+offset_top = -70.0
+offset_right = 101.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint7" type="ColorRect" parent="Art"]
+offset_left = 140.0
+offset_top = -70.0
+offset_right = 141.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint8" type="ColorRect" parent="Art"]
+offset_left = 180.0
+offset_top = -70.0
+offset_right = 181.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint9" type="ColorRect" parent="Art"]
+offset_left = 220.0
+offset_top = -70.0
+offset_right = 221.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="PavingJoint10" type="ColorRect" parent="Art"]
+offset_left = 260.0
+offset_top = -70.0
+offset_right = 261.0
+offset_bottom = -30.0
+mouse_filter = 2
+color = Color(0.690, 0.667, 0.612, 1)
+
+[node name="BankWall" type="ColorRect" parent="Art"]
+offset_left = -90.0
+offset_top = -2000.0
+offset_right = 2000.0
+offset_bottom = -70.0
+mouse_filter = 2
+color = Color(0.847, 0.780, 0.627, 1)
+
+[node name="BankTrim" type="ColorRect" parent="Art"]
+offset_left = -90.0
+offset_top = -122.0
+offset_right = 2000.0
+offset_bottom = -118.0
+mouse_filter = 2
+color = Color(0.541, 0.435, 0.271, 1)
+
+[node name="BankBase" type="ColorRect" parent="Art"]
+offset_left = -90.0
+offset_top = -74.0
+offset_right = 2000.0
+offset_bottom = -70.0
+mouse_filter = 2
+color = Color(0.541, 0.435, 0.271, 1)
+
+[node name="DoorFrame" type="ColorRect" parent="Art"]
+offset_left = 42.0
+offset_top = -112.0
+offset_right = 78.0
+offset_bottom = -70.0
+mouse_filter = 2
+color = Color(0.353, 0.275, 0.188, 1)
+
+[node name="Door" type="ColorRect" parent="Art"]
+offset_left = 46.0
+offset_top = -108.0
+offset_right = 74.0
+offset_bottom = -70.0
+mouse_filter = 2
+color = Color(0.231, 0.165, 0.110, 1)
+
+[node name="DoorStep" type="ColorRect" parent="Art"]
+offset_left = 40.0
+offset_top = -72.0
+offset_right = 80.0
+offset_bottom = -66.0
+mouse_filter = 2
+color = Color(0.639, 0.616, 0.565, 1)
+
+[node name="SideWindowFrame" type="ColorRect" parent="Art"]
+offset_left = -46.0
+offset_top = -112.0
+offset_right = -6.0
+offset_bottom = -84.0
+mouse_filter = 2
+color = Color(0.353, 0.275, 0.188, 1)
+
+[node name="SideWindowGlass" type="ColorRect" parent="Art"]
+offset_left = -43.0
+offset_top = -109.0
+offset_right = -9.0
+offset_bottom = -87.0
+mouse_filter = 2
+color = Color(0.561, 0.702, 0.788, 1)
+
+[node name="WindowFrame" type="ColorRect" parent="Art"]
+offset_left = 118.0
+offset_top = -112.0
+offset_right = 170.0
+offset_bottom = -84.0
+mouse_filter = 2
+color = Color(0.353, 0.275, 0.188, 1)
+
+[node name="WindowGlass" type="ColorRect" parent="Art"]
+offset_left = 121.0
+offset_top = -109.0
+offset_right = 167.0
+offset_bottom = -87.0
+mouse_filter = 2
+color = Color(0.561, 0.702, 0.788, 1)
+
+[node name="FarWindowFrame" type="ColorRect" parent="Art"]
+offset_left = 214.0
+offset_top = -112.0
+offset_right = 254.0
+offset_bottom = -84.0
+mouse_filter = 2
+color = Color(0.353, 0.275, 0.188, 1)
+
+[node name="FarWindowGlass" type="ColorRect" parent="Art"]
+offset_left = 217.0
+offset_top = -109.0
+offset_right = 251.0
+offset_bottom = -87.0
+mouse_filter = 2
+color = Color(0.561, 0.702, 0.788, 1)
+
+[node name="Points" type="Node2D" parent="."]
+
+[node name="lot_front" type="Marker2D" parent="Points"]
+position = Vector2(-120, -50)
+
+[node name="lot_1" type="Marker2D" parent="Points"]
+position = Vector2(-250, 0)
+
+[node name="lot_2" type="Marker2D" parent="Points"]
+position = Vector2(-220, 0)
+
+[node name="lot_3" type="Marker2D" parent="Points"]
+position = Vector2(-190, 0)
+
+[node name="lot_4" type="Marker2D" parent="Points"]
+position = Vector2(-160, 0)
+
+[node name="lot_5" type="Marker2D" parent="Points"]
+position = Vector2(-235, 30)
+
+[node name="lot_6" type="Marker2D" parent="Points"]
+position = Vector2(-205, 30)
+
+[node name="lot_7" type="Marker2D" parent="Points"]
+position = Vector2(-175, 30)
+
+[node name="pavement_west" type="Marker2D" parent="Points"]
+position = Vector2(-80, -50)
+
+[node name="pavement_mid" type="Marker2D" parent="Points"]
+position = Vector2(0, -50)
+
+[node name="door_front" type="Marker2D" parent="Points"]
+position = Vector2(60, -50)
+
+[node name="door" type="Marker2D" parent="Points"]
+position = Vector2(60, -80)
+
+[node name="Props" type="Node2D" parent="."]
+
+[node name="Blind" type="Node2D" parent="Props"]
+script = ExtResource("2_prop")
+
+[node name="Down" type="Node2D" parent="Props/Blind"]
+
+[node name="Cloth" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -109.0
+offset_right = 167.0
+offset_bottom = -87.0
+mouse_filter = 2
+color = Color(0.937, 0.902, 0.812, 1)
+
+[node name="Slat1" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -105.0
+offset_right = 167.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Slat2" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -101.0
+offset_right = 167.0
+offset_bottom = -100.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Slat3" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -97.0
+offset_right = 167.0
+offset_bottom = -96.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Slat4" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -93.0
+offset_right = 167.0
+offset_bottom = -92.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Slat5" type="ColorRect" parent="Props/Blind/Down"]
+offset_left = 121.0
+offset_top = -89.0
+offset_right = 167.0
+offset_bottom = -88.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Up" type="Node2D" parent="Props/Blind"]
+visible = false
+
+[node name="Rolled" type="ColorRect" parent="Props/Blind/Up"]
+offset_left = 121.0
+offset_top = -109.0
+offset_right = 167.0
+offset_bottom = -105.0
+mouse_filter = 2
+color = Color(0.937, 0.902, 0.812, 1)
+
+[node name="RolledEdge" type="ColorRect" parent="Props/Blind/Up"]
+offset_left = 121.0
+offset_top = -105.0
+offset_right = 167.0
+offset_bottom = -104.0
+mouse_filter = 2
+color = Color(0.812, 0.769, 0.659, 1)
+
+[node name="Camera" type="Camera2D" parent="."]

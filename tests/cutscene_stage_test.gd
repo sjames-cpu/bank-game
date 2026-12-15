@@ -167,6 +167,17 @@ func test_the_stage_fills_the_window() -> void:
 	assert_vector(container.get_global_rect().size).is_equal(get_viewport().get_visible_rect().size)
 	assert_vector(Vector2(Cutscenes.view.stage_viewport.size)).is_equal(get_viewport().get_visible_rect().size / CutsceneView.STAGE_SCALE)
 
+func test_the_stage_lines_up_with_the_design_height() -> void:
+	start_stage("{\"say\": \"Hello.\"}")
+	await get_tree().process_frame
+	var window := get_viewport().get_visible_rect().size
+	var design_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", 648)
+	var camera := Cutscenes.stage.get_node(CutsceneStage.CAMERA_NODE) as Camera2D
+	assert_float(camera.offset.y).is_equal((window.y - minf(window.y, design_height)) / 2.0 / CutsceneView.STAGE_SCALE)
+	# The stage's (0, 0) is drawn at the centre of the design height.
+	var on_screen := Cutscenes.view.stage_viewport.get_canvas_transform() * Vector2.ZERO * float(CutsceneView.STAGE_SCALE)
+	assert_vector(on_screen).is_equal_approx(Vector2(window.x / 2.0, minf(window.y, design_height) / 2.0), Vector2(1, 1))
+
 func test_a_walk_stops_exactly_on_its_points_and_the_scene_waits_for_it() -> void:
 	# start -> right (walking right), then back past start to left (walking left).
 	start_stage("{\"walk\": \"a\", \"to\": [\"right\", \"left\"]}, {\"wait\": 1}")
