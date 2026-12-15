@@ -1,0 +1,24 @@
+{
+	"stage": "res://scenes/cutscenes/teller/stages/bank_front.tscn",
+	"walk_speed": 80,
+	"actors": [
+		{"id": "maria", "look": "staff_10", "at": "door_front"},
+		{"id": "player", "look": "player", "at": "lot_1"},
+		{"id": "staff_1", "look": "staff_01", "at": "lot_2"},
+		{"id": "staff_2", "look": "staff_02", "at": "lot_3"},
+		{"id": "staff_3", "look": "staff_03", "at": "lot_4"},
+		{"id": "staff_4", "look": "staff_04", "at": "lot_5"},
+		{"id": "staff_5", "look": "staff_05", "at": "lot_6"},
+		{"id": "staff_6", "look": "staff_06", "at": "lot_7"}
+	],
+	"steps": [
+		{"fade": "in", "seconds": 1.0},
+		{"go_in": "maria"},
+		{"wait": 1.5},
+		{"prop": "blind", "state": "up"},
+		{"wait": 0.5},
+		{"come_out": "maria", "to": "door_front"},
+		{"say": "All clear. Let's open up.", "speaker": "Maria"},
+		{"fade": "out", "seconds": 1.0}
+	]
+}

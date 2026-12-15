@@ -420,3 +420,62 @@ right. Teller files only, no shared file edited:
   paused and bumps a shared counter that spreads breathing phases (harmless).
   Step 2 may want scene actors without it, or a mode that runs while paused.
 - An actor reaches at most one point per step; fine at normal frame rates.
+
+---
+
+## Step 2 result: the real outdoor scene (2026-12-16)
+
+The stage player is now part of the shared `Cutscenes` player, and the proof
+is gone (`scripts/roles/teller/proof/`, `tests/teller_walk_proof_test.gd`, the
+F6 hook; F6 is free again).
+
+- **Shared** (`scripts/core/`): `CutsceneStage` (a stage scene: named points,
+  props, a camera), `CutsceneProp` (a prop whose children are its states, such
+  as the blind's Down and Up), `CutsceneActor` (walks without physics, stops
+  exactly on each point, faces its way, breathes, with the room's shadow and
+  outline but not its motion driver). New stage steps in `CutsceneScene` and
+  `CutsceneRunner`: `walk`, `go_in`, `come_out`, `wait_for`, `prop`; a scene's
+  `stage`, `actors` and `walk_speed`; `play(path, {"cast": ...})` swaps an
+  actor's look, or leaves them out with `""`. `CutsceneView` draws the stage
+  at 2x under the fade and the boxes, lined up with the 648 px design height.
+  The skip box is the player's own.
+- **Teller**: the outdoor stage `scenes/cutscenes/teller/stages/bank_front.tscn`
+  (placeholder art from coloured rectangles: the bank front with its door and
+  the front-window blind, the parking lot on the left, the pavement, grass and
+  the street). `security_entry_normal.json` (the full entry) and
+  `security_entry_normal_short.json` (Maria already at the door). F5 plays
+  normal, then short, then round again. The staff in the lot are today's desk
+  staff (`SecurityEntryScenes.cast()`, the desks in order: 5 before promotion).
+  The cover teller isn't cast: they come in only when the player works Loan
+  Desk 1, so on a Teller day they aren't in the room.
+- Scene timing (walking speed, fades, waits) lives in the scene files; game
+  rules stay in `TellerConfig`.
+
+## Notes for step 3 (the staff walk-in)
+
+- **Maria has no desk in the room.** She isn't one of the scheduled staff
+  (`StaffRosterData`, `ScheduleManager`), so after she goes in the door there
+  is nobody in the room who is her. Options:
+  - **A. Make her a real head-teller character in the room.** A `StaffNPC`
+    placed by Teller code (like the Regional Manager, who isn't on the roster
+    either) and standing somewhere fixed (behind the teller windows, or the
+    vault). Touches: a new Teller script under `scripts/roles/teller/` to place
+    her, `teller_desk_controller.gd` to create it, and the room's placement
+    code if she needs a spot of her own (`teller_room.gd` or
+    `room_builder.gd`, shared: ask first). If she should be on the schedule or
+    in Staff Review, also `StaffRosterData` and `ScheduleManager` (shared, and
+    it changes saves and the Branch Manager's screens: not recommended).
+  - **B. Don't show her inside for now.** She goes in the door in the scene and
+    simply isn't in the room. Touches nothing.
+- **`staff_10` is a hire look** (`StaffLooks.HIRE_LOOKS`), so a staff member
+  hired by a Branch Manager could look exactly like Maria. A look of her own
+  (`head_teller`, like `regional_manager`) would fix it: `tools/art/
+  generate_characters.py` (the new look and its art under
+  `assets/sprites/`), `StaffLooks` (a constant, not in `HIRE_LOOKS`) and
+  `CutsceneScene.KNOWN_CHARACTERS` (shared), then the scene files' `look`.
+- **The cast rule is for Teller days.** If another role ever uses the walk-in,
+  its cast needs a rule of its own (for example, on a Loan Officer day the
+  cover teller is in the room and the player works Loan Desk 1).
+- **The picker isn't built yet.** `SECURITY_ENTRY_SPEC.md` still mentions
+  `SecurityEntryPicker` and its `TellerConfig` values; they were never made
+  (the work moved to the in-world scene first).
