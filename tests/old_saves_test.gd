@@ -11,7 +11,10 @@ extends "res://tests/support/teller_room_suite.gd"
 ## - a version 1 save made at a mid-day promotion is a Branch Manager at
 ##   Opening, with no second promotion letter;
 ## - a version 2 save made mid-day, back when the switch was off, replays
-##   from Opening.
+##   from Opening;
+## - the version 2 samples made just before version 3 (the saved role): a
+##   Loan Officer at the start of a day, a Teller's End of Day, onboarding at
+##   the contract, and a Branch Manager's End of Day.
 ## Career progress always survives.
 
 const SAMPLES := "res://tests/data/old_saves/"
@@ -157,6 +160,67 @@ func test_a_switch_off_mid_day_save_replays_from_opening() -> void:
 	assert_int(GameClock.day).is_equal(2)
 	assert_int(ScoreManager.total_score).is_equal(15)
 	assert_int(BusinessDay.customers_served_by_player).is_equal(0)
+
+# --- version 2 samples (made just before version 3, the saved role) ---------------------------
+
+func test_a_v2_start_of_day_save_is_a_loan_officer_at_opening() -> void:
+	await load_sample("v2_start_of_day.json")
+	assert_str(current_id()).is_equal(DaySchedule.OPENING)
+	assert_int(GameClock.day).is_equal(6)
+	assert_bool(eod.visible).is_false()
+	assert_bool(XPManager.is_loan_officer_unlocked).is_true()
+	assert_bool(XPManager.is_branch_manager_unlocked).is_false()
+	assert_int(XPManager.total_xp).is_equal(820)
+	assert_int(ScoreManager.total_score).is_equal(82)
+	assert_int(ReputationManager.reputation).is_equal(57)
+	assert_int(balance_of("Priya Shah")).is_equal(125000)
+
+func test_a_v2_end_of_day_save_shows_that_end_of_day_again() -> void:
+	await load_sample("v2_end_of_day.json")
+	assert_bool(DayFlow.end_of_day_due).is_true()
+	assert_bool(DayFlow.is_running()).is_false()
+	await frames(2)
+	assert_bool(eod.is_summary_shown()).is_true()
+	assert_str(eod.summary_title_label.text).is_equal("End of Day 4")
+	assert_int(VaultManager.last_closed_day).is_equal(4)
+	assert_int(LoanBookManager.last_closed_day).is_equal(4)
+	assert_int(BusinessDay.customers_served_by_player).is_equal(8)
+	assert_int(XPManager.total_xp).is_equal(400)
+	assert_bool(XPManager.is_loan_officer_unlocked).is_false()
+	eod.next_day_button.pressed.emit()
+	assert_str(current_id()).is_equal(DaySchedule.OPENING)
+	assert_int(GameClock.day).is_equal(5)
+
+func test_a_v2_onboarding_save_resumes_onboarding_at_the_contract() -> void:
+	await load_sample("v2_onboarding.json", true)
+	assert_int(GameClock.day).is_equal(1)
+	assert_int(OnboardingManager.step).is_equal(OnboardingManager.Step.CONTRACT)
+	assert_bool(room.letter_screen.visible).is_true()
+	assert_str(room.letter_screen.title_label.text).is_equal(OnboardingData.CONTRACT_TITLE)
+
+func test_a_v2_branch_manager_end_of_day_save_shows_it_again_and_stays_a_branch_manager() -> void:
+	var promoted := [0]
+	var on_promoted := func() -> void: promoted[0] += 1
+	XPManager.branch_manager_unlocked.connect(on_promoted)
+	await load_sample("v2_branch_manager_end_of_day.json")
+	await frames(2)
+	XPManager.branch_manager_unlocked.disconnect(on_promoted)
+	assert_int(promoted[0]).is_equal(0)
+	assert_bool(XPManager.is_branch_manager_unlocked).is_true()
+	assert_int(XPManager.total_xp).is_equal(1600)
+	assert_bool(eod.is_summary_shown()).is_true()
+	assert_str(eod.summary_title_label.text).is_equal("End of Day 12")
+	assert_int(VaultManager.last_closed_day).is_equal(12)
+	eod.next_day_button.pressed.emit()
+	if eod.is_closure_shown():
+		eod.next_day_button.pressed.emit()
+	assert_str(current_id()).is_equal(DaySchedule.OPENING)
+	assert_bool(room.branch_manager_desk.visible).is_true()
+	# The day works as a Branch Manager's.
+	var bm := room.branch_manager_screen
+	bm.show_screen()
+	bm.clock_in_button.pressed.emit()
+	assert_int(PlayerShift.role_today).is_equal(PlayerShift.Role.BRANCH_MANAGER)
 
 func test_the_slot_screen_says_where_each_save_picks_up() -> void:
 	assert_str(StartScreen.game_date_of(sample_career("v1_mid_day.json"))).ends_with("· " + StartScreen.DAY_START_TEXT)
