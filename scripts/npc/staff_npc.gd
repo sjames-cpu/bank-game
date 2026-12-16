@@ -21,7 +21,7 @@ signal route_finished
 enum State { AT_DESK, WALKING, ON_BREAK, AT_VAULT }
 
 const ARRIVAL_DISTANCE: float = 4.0
-const SPEED: float = 110.0
+const SPEED: float = 80.0
 
 var staff: StaffMember = null
 var state: State = State.AT_DESK
