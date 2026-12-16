@@ -379,7 +379,9 @@ func close_day(day: int) -> void:
 		if loan.stage == BookedLoan.Stage.BOOKED and loan.outcome != BookedLoan.Outcome.ON_TIME and loan.late_day <= day:
 			loan.stage = BookedLoan.Stage.LATE_REPORTED
 			_event("%s: payment %d days late" % [loan.label(), loan.days_late], loan.by_player)
-		if loan.resolve_day <= day:
+		# A player's loan settles on its effective day: the days they worked as
+		# another role don't use up its servicing window (LoanServicing).
+		if LoanServicing.is_settled_by(loan, day):
 			_resolve(loan)
 		else:
 			still.append(loan)

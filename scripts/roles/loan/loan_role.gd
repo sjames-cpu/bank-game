@@ -43,9 +43,19 @@ var servicing: LoanServicing = LoanServicing.new()
 ## The role the player chose on each business day (day number to
 ## PlayerShift.Role), noted as the day's slots start (LoanSlotAdapter). The
 ## clock on a returned file, and on a closing, counts only the days recorded
-## as Loan Officer (LoanFile.is_overdue(), LoanClosing.is_overdue()). Kept
-## small: only while a file or a closing is open, from the oldest open request
-## or due day on, and saved only then.
+## as Loan Officer (LoanFile.is_overdue(), LoanClosing.is_overdue()), and a
+## servicing case's window leaves out the days recorded as any other role
+## (LoanServicing.effective_resolve_day()).
+##
+## Kept small, in two shapes, and saved only as needed:
+## - While a file or a closing is open: every recorded role (Loan Officer days
+##   included), from the oldest open request or due day on.
+## - While only a late loan (a servicing case) needs it: only the days recorded
+##   as another role, from the day after the oldest late notice on. The Loan
+##   Officer days are not kept or saved, so a career that never works another
+##   role saves exactly what it always did.
+## Both shapes can hold at once (files and a case): then the first shape's
+## range is kept as well as the other roles' days back to the case's.
 var role_days: Dictionary = {}
 
 const ROLES_KEY: String = "file_roles"
@@ -101,15 +111,36 @@ func note_role(day: int, role: PlayerShift.Role) -> void:
 	_prune_roles()
 
 func _prune_roles() -> void:
-	if pipeline.is_empty() and closings.is_empty():
-		role_days.clear()
-		return
-	var oldest := closings.oldest_due_day(GameClock.day)
-	for file in pipeline.files:
-		oldest = mini(oldest, file.request_day)
+	var files_open := _files_open()
+	var oldest_file := GameClock.day
+	if files_open:
+		oldest_file = closings.oldest_due_day(GameClock.day)
+		for file in pipeline.files:
+			oldest_file = mini(oldest_file, file.request_day)
+	var case_from := LoanServicing.oldest_window_day()
 	for day: int in role_days.keys():
-		if day < oldest:
+		var kept_for_files := files_open and day >= oldest_file
+		var kept_for_case := case_from != -1 and day >= case_from and LoanServicing.is_other_role_day(day)
+		if not (kept_for_files or kept_for_case):
 			role_days.erase(day)
+
+## Whether an open file or closing needs every recorded role.
+func _files_open() -> bool:
+	return not (pipeline.is_empty() and closings.is_empty())
+
+## The role days to save: every one while a file or closing is open, else only
+## the other roles' days a servicing case can use (see `role_days`).
+func _role_days_to_save() -> Dictionary:
+	if _files_open():
+		return role_days
+	var case_from := LoanServicing.oldest_window_day()
+	var kept := {}
+	if case_from == -1:
+		return kept
+	for day: int in role_days:
+		if day >= case_from and LoanServicing.is_other_role_day(day):
+			kept[day] = role_days[day]
+	return kept
 
 func save_data() -> Dictionary:
 	var data := section.duplicate(true)
@@ -119,11 +150,13 @@ func save_data() -> Dictionary:
 		data[CLOSINGS_KEY] = closings.save_data()
 	if servicing.has_data():
 		data[SERVICING_KEY] = servicing.save_data()
-	# The roles matter only while a file or a closing is open.
-	if not (pipeline.is_empty() and closings.is_empty()) and not role_days.is_empty():
+	# The roles matter only while a file or a closing is open, or (the other
+	# roles' days only) while a late loan's servicing window can use them.
+	var days_to_save := _role_days_to_save()
+	if not days_to_save.is_empty():
 		var roles := {}
-		for day: int in role_days:
-			roles[str(day)] = role_days[day]
+		for day: int in days_to_save:
+			roles[str(day)] = days_to_save[day]
 		data[ROLES_KEY] = roles
 	return data
 

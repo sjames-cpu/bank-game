@@ -97,9 +97,64 @@ static func cases() -> Array[BookedLoan]:
 static func first_day(loan: BookedLoan) -> int:
 	return loan.late_day + LoanConfig.SERVICING_FIRST_DAY_AFTER_NOTICE
 
-## The last: the day before the outcome is settled.
+## The last: the day before the outcome is settled (effective_resolve_day()).
 static func last_day(loan: BookedLoan) -> int:
-	return loan.resolve_day - LoanConfig.SERVICING_LAST_DAYS_BEFORE_SETTLED
+	return effective_resolve_day(loan) - LoanConfig.SERVICING_LAST_DAYS_BEFORE_SETTLED
+
+## Whether the day `day` was one the player worked as something other than the
+## Loan Officer (a Teller, or a Branch Manager: any recorded role that isn't
+## theirs, LoanRole.role_days). A day with no role recorded (the player never
+## clocked in) is not one: it keeps counting, as it always has.
+static func is_other_role_day(day: int) -> bool:
+	if not LoanRole.role_days.has(day):
+		return false
+	var role: Variant = LoanRole.role_days[day]
+	return role != PlayerShift.Role.NONE and role != PlayerShift.Role.LOAN_OFFICER
+
+## Whether servicing windows exist at all: servicing is on and the player is
+## not a Branch Manager (who has none: promotion clears the records, and their
+## loans settle on their booked days).
+static func has_windows() -> bool:
+	return LoanConfig.servicing_enabled and not XPManager.is_branch_manager_unlocked
+
+## The day `loan`'s outcome is settled, with the days the player worked as
+## another role left out of its servicing window: each such day inside the
+## window (from the day after the late notice up to the day before the loan
+## settles) pushes the settling day back by one, so a Teller's day never uses up
+## a Loan Officer's chance to act. A pure function of the booked dates and
+## LoanRole.role_days: nothing is stored, `loan.resolve_day` never moves, and the
+## answer is the same however often it is worked out. It is `resolve_day` itself
+## for a staff loan, a loan that is never late (paid on time), when servicing
+## is off and for a Branch Manager (has_windows()).
+static func effective_resolve_day(loan: BookedLoan) -> int:
+	var resolve := loan.resolve_day
+	if not has_windows() or loan.made_by != LoanBookManager.PLAYER_MAKER or loan.late_day <= 0:
+		return resolve
+	var day := loan.late_day + 1
+	while day < resolve:
+		if is_other_role_day(day):
+			resolve += 1
+		day += 1
+	return resolve
+
+## Whether `loan` settles at the End of Day of `day` (LoanBookManager.close_day()).
+static func is_settled_by(loan: BookedLoan, day: int) -> bool:
+	return effective_resolve_day(loan) <= day
+
+## The first day after a late notice that a role recorded for it can matter to a
+## servicing window: the oldest such day over the player's loans that are still
+## in the book, or -1 when none has a window (so nothing needs remembering).
+static func oldest_window_day() -> int:
+	if not has_windows():
+		return -1
+	var oldest := -1
+	for loan in LoanBookManager.book:
+		if loan.made_by != LoanBookManager.PLAYER_MAKER or loan.late_day <= 0:
+			continue
+		var from := loan.late_day + 1
+		if oldest == -1 or from < oldest:
+			oldest = from
+	return oldest
 
 ## How many business days the case can be acted on (0 if none).
 static func window_length(loan: BookedLoan) -> int:
