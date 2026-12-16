@@ -51,6 +51,9 @@ func before_test() -> void:
 	# positions, outlines and zooms stay exactly where the checks expect them.
 	use_test_settings(false)
 	use_interview_setting(InterviewManager.INTERVIEW_ENABLED)
+	# The role select screen is off unless a test turns it on
+	# (role_select_test.gd): the first clock-in decides the day's role.
+	RoleSelectScreen.enabled = false
 	CareerReset.reset_all()
 	# Onboarding done unless a test asks (onboarding_test.gd).
 	OnboardingManager.skip()
@@ -128,6 +131,7 @@ func after_test() -> void:
 	use_test_save_path()
 	use_test_settings(false)
 	use_interview_setting(InterviewManager.INTERVIEW_ENABLED)
+	RoleSelectScreen.enabled = true # the game's own setting
 	# Let queue_free()'d nodes (rebuilt UI rows, re-placed staff) actually go
 	# before gdUnit's orphan check.
 	await get_tree().process_frame
