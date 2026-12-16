@@ -103,7 +103,7 @@ var opens_account: bool = false
 ## a genuine ID card.
 var look_index: int = 0
 
-@export var speed: float = 120.0
+@export var speed: float = 80.0
 
 const ARRIVAL_DISTANCE: float = 4.0
 
