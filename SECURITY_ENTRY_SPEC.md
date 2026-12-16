@@ -67,7 +67,7 @@ The same fades, but only Maria checking and calling the all-clear. It should be 
 0. Talk to James. **Done.**
 1. **Proof test:** one character walking with its animation on a stage while the game is paused. **Done, Dec 15** (approach B works).
 2. **Outdoor scene:** stage + placeholder art, normal and short versions, fades, walking speed; F5 plays it.
-3. **Staff walk-in:** fade into the room, player inside the door, staff walk to their desks (Teller days only); Esc jumps here.
+3. **Staff walk-in:** fade into the room, player inside the door, staff walk to their desks (Teller days only); Esc jumps here. **Done, Dec 16** (F6 plays it; staff and customers now walk at 80).
 4. **Later, after the role preselect:** play it at the start of every Teller day, before clock-in. Its effects must come from the **picked scene**, not from the scene finishing, so skipping can't avoid them.
 
 ## 10. Not in this spec (later)

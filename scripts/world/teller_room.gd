@@ -948,6 +948,45 @@ func _end_cover_now() -> void:
 func _desk_spot(slot_name: String) -> Vector2:
 	return (_desk_for_slot[slot_name].get_node("StaffSpot") as Node2D).global_position
 
+# --- walking in from the entrance (StaffWalkIn) ---------------------------------
+
+## Just inside the entrance: where the player starts (the Player node's own
+## place in the scene), and where a staff walk-in leaves them.
+const PLAYER_START: Vector2 = Vector2(384, 624)
+## The doormat, where staff walking in from outside start.
+const ENTRANCE_DOORMAT: Vector2 = Vector2(384, 664)
+## The entrance corridor, up which people walk in (the armored-truck crew's
+## way too).
+const ENTRANCE_CORRIDOR_X: float = 384.0
+
+## The staff member placed at desk `slot_name`, or null.
+func staff_at(slot_name: String) -> StaffNPC:
+	return _staff_by_slot.get(slot_name)
+
+## Where the staff member of desk `slot_name` stands to work.
+func desk_spot(slot_name: String) -> Vector2:
+	return _desk_spot(slot_name)
+
+## The doormat -> up the entrance corridor to the aisle behind the desks ->
+## along it -> down to this desk's spot. Straight lines between these points
+## stay clear of the walls (the same corridor and aisle the armored-truck,
+## break-room and vault routes use).
+func route_from_entrance(slot_name: String) -> Array[Vector2]:
+	var aisle_y: float = (staff_break_area.get_node("DoorOutside") as Node2D).global_position.y
+	var desk := _desk_spot(slot_name)
+	return [
+		Vector2(ENTRANCE_CORRIDOR_X, aisle_y),
+		Vector2(desk.x, aisle_y),
+		desk,
+	]
+
+## The player stands just inside the entrance, still, with the camera there
+## at once (no glide from where they were).
+func place_player_at_entrance() -> void:
+	player.global_position = PLAYER_START
+	player.velocity = Vector2.ZERO
+	camera.reset_smoothing()
+
 ## Each desk slot gets its own break-room spot (same order as DESK_SLOTS).
 func _break_spot_for(slot_name: String) -> Vector2:
 	var spots := staff_break_area.get_node("BreakSpots").get_children()

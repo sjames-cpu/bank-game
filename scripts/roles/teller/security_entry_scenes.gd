@@ -48,11 +48,21 @@ static func play(scene: StringName) -> Dictionary:
 ## outside. Another role using the walk-in needs a cast rule of its own.
 static func cast() -> Dictionary:
 	var looks: Array[String] = []
-	for slot: Dictionary in ScheduleManager.get_desk_slots():
-		var member := ScheduleManager.get_assigned(str(slot["name"]))
-		if member != null and member.look != "":
-			looks.append(member.look)
+	for slot_name in desk_staff_slots():
+		looks.append(ScheduleManager.get_assigned(slot_name).look)
 	var result := {}
 	for i in STAFF_ACTORS.size():
 		result[STAFF_ACTORS[i]] = looks[i] if i < looks.size() else ""
 	return result
+
+## Today's staffed desks, in order (ScheduleManager.get_desk_slots()): the
+## people in the lot, in the scene's order (cast()), and the ones who walk
+## in to their desks after it (SecurityEntryDay, StaffWalkIn).
+static func desk_staff_slots() -> Array[String]:
+	var slots: Array[String] = []
+	for slot: Dictionary in ScheduleManager.get_desk_slots():
+		var slot_name := str(slot["name"])
+		var member := ScheduleManager.get_assigned(slot_name)
+		if member != null and member.look != "":
+			slots.append(slot_name)
+	return slots

@@ -55,8 +55,8 @@ const STAGE_STEP_TYPES: Array[String] = ["walk", "go_in", "come_out", "wait_for"
 const MOVING_STEPS: Array[String] = ["walk", "go_in", "come_out"]
 ## The still-picture steps a stage scene doesn't use.
 const PICTURE_STEPS: Array[String] = ["show", "hide"]
-## Stage pixels a second (the room's staff walk at 110): a little slower,
-## like Stardew's.
+## Stage pixels a second: the room's staff (StaffNPC.SPEED) and customers
+## walk at 80 too, a little slower, like Stardew's.
 const DEFAULT_WALK_SPEED: float = 80.0
 ## "wait_for": "everyone" waits for every actor.
 const EVERYONE: String = "everyone"

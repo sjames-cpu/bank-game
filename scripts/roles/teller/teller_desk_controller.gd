@@ -45,6 +45,9 @@ var _customers_awaiting_farewell: Array[CustomerNPC] = []
 
 ## The F5 debug preview of the security-entry cutscenes (made in setup()).
 var security_entry_preview: SecurityEntryPreview
+## The security entry into the day, scene and staff walk-in (F6 for now;
+## made in setup()).
+var security_entry_day: SecurityEntryDay
 
 ## Phase 6a: the desk interaction remembers which customer was at the front
 ## of the line when the screen opened (passed to show_screen() so it can
@@ -93,6 +96,11 @@ func setup() -> void:
 	security_entry_preview.name = "SecurityEntryPreview"
 	security_entry_preview.room = room
 	add_child(security_entry_preview)
+	# The security entry into the day: F6 plays it (debug builds).
+	security_entry_day = SecurityEntryDay.new()
+	security_entry_day.name = "SecurityEntryDay"
+	security_entry_day.room = room
+	add_child(security_entry_day)
 
 ## The window, past the room's gates: the screen opens on whoever is at the
 ## front of the player's line (or "No customer waiting.").

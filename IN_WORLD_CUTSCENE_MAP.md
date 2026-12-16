@@ -479,3 +479,46 @@ F6 hook; F6 is free again).
 - **The picker isn't built yet.** `SECURITY_ENTRY_SPEC.md` still mentions
   `SecurityEntryPicker` and its `TellerConfig` values; they were never made
   (the work moved to the in-world scene first).
+
+## Step 3 result: the staff walk-in (2026-12-16)
+
+- **Speeds:** staff (everyone built on `StaffNPC`: desk staff, the cover
+  teller, vault witnesses, the armored-truck crew, the Regional Manager, loan
+  applicants) walk at 80 px/s instead of 110 (`StaffNPC.SPEED`), and customers
+  at 80 instead of 120 (`CustomerNPC.speed`). The player stays at 200. No test
+  changed for either.
+- **The walk-in** (`scripts/world/staff_walk_in.gd`, `StaffWalkIn`, shared):
+  the room fades in from black (1 s), the player stands just inside the
+  entrance and can move and clock in at once, and the staff of the given desks
+  set off from the doormat one every 0.6 s and walk up the entrance corridor,
+  along the aisle behind the desks and down to their desks. Staff away from
+  their desk are left alone. Walkers freeze behind the teller screen and the
+  slot card (they pause the game); if anyone is still out when the next slot
+  starts (Continue or Go home early), the room goes black at once, they're put
+  at their desks and it fades back in (0.5 s).
+- **The Teller sequence** (`scripts/roles/teller/security_entry_day.gd`,
+  `SecurityEntryDay`): the scene with today's desk staff in the lot, then the
+  walk-in for the same desks. A skip (Esc) still leads into the walk-in. F6
+  (debug builds) plays it, normal then short then round again.
+- **Shared room additions** (`teller_room.gd`, no behaviour change):
+  `PLAYER_START`, `ENTRANCE_DOORMAT`, `ENTRANCE_CORRIDOR_X`, `staff_at()`,
+  `desk_spot()`, `route_from_entrance()`, `place_player_at_entrance()`.
+- Maria isn't shown inside (option B); she gets a place with the vault part of
+  Step 1.
+
+## Notes for step 4 (playing it at the start of a Teller day)
+
+- Call `SecurityEntryDay` at Opening on a Teller day, after the role preselect
+  and before clock-in; its scene's effects must come from the picked scene, not
+  from it finishing (the spec's section 9). The picker is still to be built.
+- At the start of a day the room places staff at their desks (`_place_staff()`)
+  before anything else; the walk-in then moves them to the doormat in the same
+  frame, under the black, so nobody is seen at a desk first. Step 4 should
+  start the scene before the room is first drawn, or the room shows for a
+  frame before the scene covers it.
+- Another role switching the walk-in on calls `StaffWalkIn.start(room, its
+  desks)` with its own list (on a Loan Officer day the player works Loan Desk 1
+  and the cover teller is in the room, so the Teller's list doesn't fit).
+- Tunables are constants on `StaffWalkIn` (`FADE_IN_SECONDS`,
+  `STAGGER_SECONDS`, `SLOT_FADE_SECONDS`); the room's points are
+  `TellerRoom.PLAYER_START` and `ENTRANCE_DOORMAT`.
