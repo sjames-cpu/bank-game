@@ -32,10 +32,13 @@ class_name SaveGame
 ## reads every value through the typed getters below, so a value of the
 ## wrong type falls back to its fresh-career default instead of erroring.
 
-## 2 added whether the save's day had ended ("day_flow", DayFlow). Saves back
+## 2 added whether the save's day had ended ("day_flow", DayFlow). 3 added
+## the player's saved role ("player_role", PlayerShift: the role, a change
+## waiting for the morning, the roles whose first day is done). Saves back
 ## to MIN_FORMAT_VERSION are still read: a version 1 save's day had ended if
-## its clock had reached closing time (day_ended_in()).
-const FORMAT_VERSION: int = 2
+## its clock had reached closing time (day_ended_in()), and a save without a
+## role gets one from its unlocks (PlayerShift.load_data()).
+const FORMAT_VERSION: int = 3
 const MIN_FORMAT_VERSION: int = 1
 
 ## How many save slots the slot screen offers.
@@ -209,6 +212,7 @@ static func capture() -> Dictionary:
 		"business_day": BusinessDay.save_data(),
 		"regional": RegionalManager.save_data(),
 		"day_flow": DayFlow.save_data(),
+		"player_role": PlayerShift.save_data(),
 		# Each role's own data from Phase B on (ROLE_BOUNDARIES.md).
 		"roles": {
 			"teller": TellerRole.save_data(),
@@ -227,6 +231,8 @@ static func restore(career: Dictionary) -> void:
 	# as they were rather than earned again (no unlock signals, no letters).
 	ReputationManager.load_data(dict_of(career, "reputation"))
 	XPManager.load_data(dict_of(career, "xp"))
+	# After XPManager: a save from before the saved role gets one from its unlocks.
+	PlayerShift.load_data(dict_of(career, "player_role"))
 	ScoreManager.load_data(dict_of(career, "score"))
 	InterviewManager.load_data(dict_of(career, "interview"))
 	ReportManager.load_data(dict_of(career, "reports"))

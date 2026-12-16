@@ -932,7 +932,8 @@ func test_unreadable_saves_are_reported() -> void:
 		"{\"career\": {}}": SaveGame.Status.CORRUPT,
 		"{\"format_version\": \"1\", \"career\": {}}": SaveGame.Status.CORRUPT,
 		"{\"format_version\": 1, \"career\": []}": SaveGame.Status.CORRUPT,
-		"{\"format_version\": 3, \"career\": {}}": SaveGame.Status.WRONG_VERSION,
+		"{\"format_version\": 4, \"career\": {}}": SaveGame.Status.WRONG_VERSION,
+		"{\"format_version\": 3, \"career\": {}}": SaveGame.Status.OK,
 		"{\"format_version\": 2, \"career\": {}}": SaveGame.Status.OK,
 		"{\"format_version\": 0}": SaveGame.Status.WRONG_VERSION,
 		"{\"format_version\": 1, \"career\": {}}": SaveGame.Status.OK,
@@ -958,12 +959,16 @@ func test_mistyped_values_load_as_new_game_defaults() -> void:
 		"staff_review": {"queue": {}, "staff_reports": {"Derek Voss": "bad"}, "staff_feedbacks": {"Nina Ortiz": "two"}},
 		"hints": {"shown": ["ARRIVAL", 99, -1]},
 	})
-	# A save without onboarding (from before it existed) counts it as done;
-	# everything else is a new game's.
+	# A save without onboarding (from before it existed) counts it as done,
+	# and one without a saved role (from before role selection) is a Teller
+	# whose Teller first day is done; everything else is a new game's.
 	assert_bool(OnboardingManager.is_complete()).is_true()
+	assert_int(PlayerShift.current_role).is_equal(PlayerShift.Role.TELLER)
+	assert_bool(PlayerShift.is_first_day(PlayerShift.Role.TELLER)).is_false()
 	var loaded := without_loan_seed(SaveGame.capture())
-	loaded.erase("onboarding")
-	fresh.erase("onboarding")
+	for section: String in ["onboarding", "player_role"]:
+		loaded.erase(section)
+		fresh.erase(section)
 	assert_dict(loaded).is_equal(fresh)
 
 	# Inside a saved resource, a mistyped field keeps its default and the rest load.
