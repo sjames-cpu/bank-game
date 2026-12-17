@@ -60,6 +60,12 @@ text = ""
 horizontal_alignment = 1
 autowrap_mode = 2
 
+[node name="TomorrowLabel" type="Label" parent="SummaryPanel/VBox"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+horizontal_alignment = 1
+
 [node name="NextDayButton" type="Button" parent="SummaryPanel/VBox"]
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"

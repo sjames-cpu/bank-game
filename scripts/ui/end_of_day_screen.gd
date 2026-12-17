@@ -17,11 +17,15 @@ signal next_day_requested
 @onready var summary_title_label: Label = $SummaryPanel/VBox/TitleLabel
 @onready var summary_scroll: ScrollContainer = $SummaryPanel/VBox/SummaryScroll
 @onready var summary_label: Label = $SummaryPanel/VBox/SummaryScroll/SummaryLabel
+## The role the next day will use (PlayerShift.role_for_tomorrow()), above
+## "Start Day N+1"; hidden when no role is saved yet.
+@onready var tomorrow_label: Label = $SummaryPanel/VBox/TomorrowLabel
 @onready var next_day_button: Button = $SummaryPanel/VBox/NextDayButton
 
 ## The summary keeps this far from the 648 px design window's top and bottom
 ## edges; a longer summary scrolls (_fit_summary()).
 const WINDOW_MARGIN: float = 16.0
+const TOMORROW_TEXT: String = "Next day you will work as: %s"
 
 var _paused_by_self: bool = false
 ## The closed days still to show before the next day (show_summary()).
@@ -71,6 +75,9 @@ func show_summary(figures: Dictionary, closures: Array[Dictionary] = []) -> void
 	summary_title_label.text = "End of Day %d" % day
 	summary_label.text = summary_text(figures)
 	next_day_button.text = "Start Day %d" % _next_day
+	var tomorrow := PlayerShift.role_for_tomorrow()
+	tomorrow_label.visible = tomorrow != PlayerShift.Role.NONE
+	tomorrow_label.text = TOMORROW_TEXT % PlayerShift.role_title(tomorrow)
 	_open(summary_panel)
 
 static func summary_text(figures: Dictionary) -> String:
