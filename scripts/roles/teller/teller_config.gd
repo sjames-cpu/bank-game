@@ -11,3 +11,7 @@ const CUSTOMERS_PER_SLOT: int = 2
 ## Cutscene timing (walking speed, fades, waits) lives in the scene files
 ## (scenes/cutscenes/teller/); game rules (chances, limits, penalties) stay
 ## here.
+
+## The security entry into the day (SecurityEntryPicker): career days before
+## this one play the full scene, this day and later the short one.
+const SECURITY_SHORT_FROM_DAY: int = 4
