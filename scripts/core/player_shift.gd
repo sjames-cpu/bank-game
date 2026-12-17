@@ -34,6 +34,13 @@ const ROLE_NAMES: Dictionary[Role, String] = {
 	Role.BRANCH_MANAGER: "branch_manager",
 }
 
+## The roles by their names on screen (the cards, the HUD, the notices).
+const ROLE_TITLES: Dictionary[Role, String] = {
+	Role.TELLER: "Teller",
+	Role.LOAN_OFFICER: "Loan Officer",
+	Role.BRANCH_MANAGER: "Branch Manager",
+}
+
 ## Today's role: the saved role from Opening (or, with none saved, the first
 ## role clocked in at today).
 var role_today: Role = Role.NONE
@@ -75,6 +82,20 @@ func new_day() -> void:
 func choose_role(role: Role) -> void:
 	current_role = role
 	next_role = Role.NONE
+
+## The staff schedule board's pick: the role from the next morning. Picking
+## the saved role again cancels a change waiting (next_role NONE). Today's
+## role and the saved one don't change; Opening applies it (new_day()).
+func set_next_role(role: Role) -> void:
+	next_role = Role.NONE if role == current_role else role
+
+## The role the next day will use: a change waiting for the morning, else
+## the saved role (NONE with none saved).
+func role_for_tomorrow() -> Role:
+	return next_role if next_role != Role.NONE else current_role
+
+func role_title(role: Role) -> String:
+	return ROLE_TITLES.get(role, "")
 
 ## Whether the player has yet to work a day as `role`.
 func is_first_day(role: Role) -> bool:

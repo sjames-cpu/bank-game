@@ -31,6 +31,7 @@
 [ext_resource type="PackedScene" path="res://scenes/characters/customer_npc.tscn" id="customer_npc_scene"]
 [ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="day_night_cycle_script"]
 [ext_resource type="Script" path="res://scripts/world/atm.gd" id="atm_script"]
+[ext_resource type="Script" path="res://scripts/world/schedule_board.gd" id="schedule_board_script"]
 [ext_resource type="PackedScene" path="res://scenes/ui/atm_screen.tscn" id="atm_screen_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/discipline_letter_screen.tscn" id="discipline_letter_screen_scene"]
 [ext_resource type="PackedScene" path="res://scenes/ui/end_of_day_screen.tscn" id="end_of_day_screen_scene"]
@@ -81,6 +82,9 @@ size = Vector2(64, 48)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_branch_manager_desk"]
 size = Vector2(64, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_schedule_board"]
+size = Vector2(64, 40)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_atm"]
 size = Vector2(48, 48)
@@ -314,6 +318,15 @@ shape = SubResource("RectangleShape2D_footprint_28x12")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ATM"]
 shape = SubResource("RectangleShape2D_atm")
+
+[node name="ScheduleBoard" type="Area2D" parent="."]
+position = Vector2(490, 96)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("schedule_board_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ScheduleBoard"]
+shape = SubResource("RectangleShape2D_schedule_board")
 
 [node name="CustomerQueue" type="Node2D" parent="."]
 y_sort_enabled = true

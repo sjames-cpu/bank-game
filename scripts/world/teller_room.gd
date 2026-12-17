@@ -93,6 +93,9 @@ const DEBUG_LOAN_OFFICER_REPUTATION: int = 50
 ## debug build) can check the release-build behaviour (B7).
 var debug_cheats_enabled: bool = OS.is_debug_build()
 
+## The staff schedule board's prompt (%s: the interact key's name).
+const SCHEDULE_BOARD_PROMPT: String = "%s — Staff schedule board (change your role)"
+
 ## Name the player's own window is reported to XPManager under while on shift.
 const PLAYER_TELLER_WINDOW: String = "Player Teller Window"
 
@@ -105,6 +108,8 @@ const PLAYER_TELLER_WINDOW: String = "Player Teller Window"
 @onready var customer_queue: CustomerQueue = $CustomerQueue
 @onready var atm: ATM = $ATM
 @onready var atm_screen: ATMScreen = $UI/ATMScreen
+## The conference room's whiteboard: where the role for tomorrow is chosen.
+@onready var schedule_board: ScheduleBoard = $ScheduleBoard
 @onready var staff_layer: Node2D = $Staff
 @onready var staff_break_area: Node2D = $StaffBreakArea
 @onready var window1_npc_line: NpcCustomerLine = $Window1NpcLine
@@ -198,6 +203,9 @@ var onboarding_flow: OnboardingFlow
 ## The interface motion driver (UiMotionDriver), added by _ready().
 var ui_motion: UiMotionDriver
 
+## The staff schedule board's screen (built by _ready(), in the UI layer).
+var schedule_board_screen: ScheduleBoardScreen
+
 func _ready() -> void:
 	# The camera stays inside the room, walls and sidewalk included.
 	camera.set_room_bounds(room_bounds())
@@ -223,6 +231,9 @@ func _ready() -> void:
 	_update_branch_manager_desk_availability()
 
 	atm.interacted.connect(_on_atm_interacted)
+	schedule_board_screen = ScheduleBoardScreen.new()
+	$UI.add_child(schedule_board_screen)
+	schedule_board.interacted.connect(_on_schedule_board_interacted)
 	vault_control = VaultDualControl.new()
 	vault_control.name = "VaultDualControl"
 	vault_control.room = self
@@ -545,7 +556,7 @@ func room_bounds() -> Rect2:
 
 ## The interactables the prompt covers, in the order ties are broken.
 func _interactables() -> Array[Interactable]:
-	return [teller_desk, loan_officer_desk, branch_manager_desk, atm, exit_door, vault_door]
+	return [teller_desk, loan_officer_desk, branch_manager_desk, atm, exit_door, vault_door, schedule_board]
 
 ## The interactable the player is standing at (the nearest, if several), or
 ## null. A hidden desk (the Branch Manager desk before promotion) doesn't count.
@@ -627,6 +638,8 @@ func _build_world_visuals() -> void:
 func _highlight_sprite(desk: Interactable) -> Sprite2D:
 	if desk == vault_door:
 		return $Decor/VaultDoor as Sprite2D
+	if desk == schedule_board:
+		return $Decor/ConferenceWhiteboard as Sprite2D
 	return desk.get_node_or_null("Sprite2D") as Sprite2D
 
 func _highlight_box(desk: Interactable) -> Rect2:
@@ -726,6 +739,8 @@ func interaction_prompt_text(desk: Interactable) -> String:
 		return SlotDayController.GO_HOME_SLOTS_PROMPT
 	if desk == atm:
 		return "%s — Use ATM" % key
+	if desk == schedule_board:
+		return SCHEDULE_BOARD_PROMPT % key
 	if desk == vault_door:
 		# The full "Dual control: …" line is the notice; the prompt stays short.
 		if vault_control.is_waiting():
@@ -1123,6 +1138,14 @@ func _update_branch_manager_desk_availability() -> void:
 	branch_manager_desk.monitoring = unlocked
 	# A hidden desk mustn't be solid either.
 	branch_manager_desk.get_node("Footprint/CollisionShape2D").set_deferred("disabled", not unlocked)
+
+## The staff schedule board: open to everyone, on shift or not (the change
+## only takes effect the next morning). Guarded against re-entry like the
+## desks.
+func _on_schedule_board_interacted() -> void:
+	if schedule_board_screen.visible:
+		return
+	schedule_board_screen.show_screen()
 
 ## No availability check, unlike the job desks above — the ATM (Phase 6f)
 ## is a customer-facing feature available regardless of shift/clock-in
