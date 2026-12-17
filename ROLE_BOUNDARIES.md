@@ -173,6 +173,7 @@ Phase B is Liam (Teller) and James (Loan Officer) working at the same time. Ever
 5. **Each role's saved data lives in its own section** (`TellerRole`, `LoanRole`). No new top-level save keys and no format version change on a role branch.
 6. **Don't edit `teller_room.gd`, `project.godot` or `SlotWiring`.** A role's piece of the day is its slot adapter (`TellerSlotAdapter`, `LoanSlotAdapter`), already placed by SlotWiring. A role's test helpers go in its own suite (`tests/support/teller/teller_suite.gd`, `tests/support/loan/loan_suite.gd`). If a role needs something new from the room, stop and ask for a `shared/...` branch.
 7. **The Branch Manager stays frozen.** Don't change `scripts/roles/manager/` without agreeing first.
+8. **Roles that read the player's role record it, and read it from `LoanRole.role_days`.** The role is a saved setting (`PlayerShift.current_role`, today's `role_today`, known at Opening). A role whose timers depend on which role the player worked (the Loan Officer's files, closings and servicing windows) must keep calling `note_role()` at every work slot's start for every role, and may use `role_days` only through pure functions of day numbers (no ticking, no new saved fields). Servicing windows leave out days recorded as another role (`LoanServicing.effective_resolve_day()`). Changing how the day's role is chosen is a shared change that Loan must hear about first.
 
 ---
 
