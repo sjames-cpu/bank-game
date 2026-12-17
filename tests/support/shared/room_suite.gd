@@ -54,6 +54,9 @@ func before_test() -> void:
 	# The role select screen is off unless a test turns it on
 	# (role_select_test.gd): the first clock-in decides the day's role.
 	RoleSelectScreen.enabled = false
+	# The security entry into a Teller day is off too (security_entry_start_test.gd
+	# turns it on).
+	SecurityEntryDay.enabled = false
 	CareerReset.reset_all()
 	# Onboarding done unless a test asks (onboarding_test.gd).
 	OnboardingManager.skip()
@@ -132,6 +135,7 @@ func after_test() -> void:
 	use_test_settings(false)
 	use_interview_setting(InterviewManager.INTERVIEW_ENABLED)
 	RoleSelectScreen.enabled = true # the game's own setting
+	SecurityEntryDay.enabled = true
 	# Let queue_free()'d nodes (rebuilt UI rows, re-placed staff) actually go
 	# before gdUnit's orphan check.
 	await get_tree().process_frame

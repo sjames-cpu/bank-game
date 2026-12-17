@@ -18,7 +18,8 @@ class_name SlotWiring
 ## - ArmoredTruckSlot: the armored truck at 9 AM.
 ## - RegionalVisitSlot: the Regional Manager's visit at 11 AM.
 ## - SlotDayController (last): starts each day, the doormat's note that going
-##   home is on the card, and the debug skip key (F3).
+##   home is on the card, and the debug skip key (F3). Its day_started signal
+##   is connected to the Teller's security entry before it starts the day.
 
 const SLOT_CARD_SCENE: PackedScene = preload("res://scenes/ui/slot_transition_card.tscn")
 
@@ -60,6 +61,9 @@ static func install(room: TellerRoom) -> void:
 	var day := SlotDayController.new()
 	day.name = "SlotDayController"
 	day.room = room
+	# Before the controller's _ready() starts the day: the Teller's security
+	# entry opens a Teller day (SecurityEntryDay).
+	day.day_started.connect(room.teller_desk_controller.security_entry_day.start_for_day)
 	room.add_child(day)
 
 ## Every desk's clock-in and clock-out, reported to PlayerShift with its role.
