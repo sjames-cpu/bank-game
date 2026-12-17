@@ -54,9 +54,10 @@ func test_opening_makes_the_saved_role_todays_role_before_any_clock_in() -> void
 func test_clocking_in_never_changes_the_saved_role() -> void:
 	PlayerShift.choose_role(TELLER)
 	await next_day_after_a_teller_day()
-	# Another role's desk (still allowed until desks refuse, session 2).
+	# Another role's desk refuses (desk refusal, session 2): nothing changes.
 	loan_clock_in()
-	assert_int(PlayerShift.on_shift).is_equal(LOAN)
+	assert_int(PlayerShift.on_shift).is_equal(NO_ROLE)
+	assert_str(room.desk_notice_label.text).is_equal(PlayerShift.WRONG_ROLE_TEXT % "Teller")
 	assert_int(PlayerShift.role_today).is_equal(TELLER)
 	assert_int(PlayerShift.current_role).is_equal(TELLER)
 

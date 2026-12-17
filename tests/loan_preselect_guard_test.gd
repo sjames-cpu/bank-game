@@ -255,13 +255,23 @@ func test_a_branch_manager_gets_the_staffed_desk_notice_and_no_loan_screen() -> 
 	assert_bool(room.desk_notice_label.text.contains(worker.staff_name)).override_failure_message(guard("the notice names who works the desk, got: %s" % room.desk_notice_label.text)).is_true()
 	XPManager.is_branch_manager_unlocked = false
 
-func test_loan_desk_1_is_not_gated_by_todays_role_only_by_the_unlock_and_promotion() -> void:
-	# Pinned as it is: nothing at the desk looks at PlayerShift.role_today, so a
-	# player whose day is a Teller day (or not chosen) can open the desk.
-	for role: PlayerShift.Role in [NO_ROLE, TELLER]:
+func test_loan_desk_1_refuses_when_todays_role_is_not_loan_officer_and_opens_with_no_role_or_loan_officer() -> void:
+	# Changed by desk refusal (Role Selection session 2, approved wording): a
+	# desk only starts work for today's role. With no role for today yet (the
+	# tests-only fallback) or the Loan Officer's, it opens; a Teller's or a
+	# Branch Manager's day is refused with the notice and no screen.
+	var refusal := PlayerShift.WRONG_ROLE_TEXT
+	for role: PlayerShift.Role in [TELLER, BRANCH_MANAGER]:
+		PlayerShift.role_today = role
+		room.desk_notice.visible = false
+		room._on_loan_officer_desk_interacted()
+		assert_bool(lo.visible).override_failure_message(guard("Loan Desk 1 refuses when today's role is not the Loan Officer's (role %d)" % role)).is_false()
+		assert_bool(room.desk_notice.visible).override_failure_message(guard("the refusal is shown as a notice (role %d)" % role)).is_true()
+		assert_str(room.desk_notice_label.text).override_failure_message(guard("the notice names today's role (role %d)" % role)).is_equal(refusal % PlayerShift.role_title(role))
+	for role: PlayerShift.Role in [NO_ROLE, LOAN]:
 		PlayerShift.role_today = role
 		room._on_loan_officer_desk_interacted()
-		assert_bool(lo.visible).override_failure_message(guard("Loan Desk 1 currently opens whatever today's role is (role %d); a preselect that gates it must say so here" % role)).is_true()
+		assert_bool(lo.visible).override_failure_message(guard("Loan Desk 1 opens with no role chosen, or on a Loan Officer day (role %d)" % role)).is_true()
 		lo.hide_screen()
 
 func test_the_loan_officer_unlock_hint_comes_once_when_the_unlock_happens() -> void:

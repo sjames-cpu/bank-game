@@ -13,7 +13,16 @@ class_name SlotDayController
 ##   its first day here starts. A new career's comes after onboarding; a save
 ##   loaded at its End of Day gets it after "Start Day N+1". The pick is the
 ##   saved role (PlayerShift.choose_role()), the day starts with it, and the
-##   career is saved at Opening. Off in tests unless a test turns it on.
+##   career is saved at Opening. Off in tests unless a test turns it on;
+## - the first-day hook (first_day_started): once a day has started, if its
+##   role has not had its first day yet (PlayerShift.is_first_day()), the
+##   signal says so. Nothing listens yet: a role's first-day scene will
+##   connect here from its own folder (Teller or Loan) and call
+##   Cutscenes.play(); this shared code never plays one itself.
+
+## A day has started (Opening, today's role known) and this is the player's
+## first day in that role. Emitted once per day, never for a day with no role.
+signal first_day_started(role: PlayerShift.Role)
 
 const DEBUG_SKIP_SLOT_ACTION: StringName = &"debug_skip_slot"
 ## The doormat's notice when pressed, and its prompt (TellerRoom builds the
@@ -26,6 +35,8 @@ var room: TellerRoom
 var role_select: RoleSelectScreen
 ## The role still has to be picked before the next day starts here.
 var _role_select_pending: bool = false
+## The business day the first-day hook last ran for (-1: none yet).
+var _first_day_hook_day: int = -1
 
 func _ready() -> void:
 	room.exit_door.interacted.connect(_on_exit_door_interacted)
@@ -64,6 +75,18 @@ func start_day() -> void:
 		return
 	DayFlow.pause_between_slots = true
 	DayFlow.start_day()
+	_run_first_day_hook()
+
+## After the day has started (Opening has made the saved role today's): if
+## it is the first day in that role, says so, once for the day.
+func _run_first_day_hook() -> void:
+	if not DayFlow.is_running() or _first_day_hook_day == GameClock.day:
+		return
+	var role := PlayerShift.role_today
+	if not PlayerShift.is_first_day(role):
+		return
+	_first_day_hook_day = GameClock.day
+	first_day_started.emit(role)
 
 ## Whether the role select screen is still to be answered before the day.
 func is_role_select_pending() -> bool:

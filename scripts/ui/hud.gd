@@ -27,6 +27,9 @@ class_name Hud
 ## from whichever slot piece answers (SlotStatus); hidden otherwise.
 @onready var slot_label: Label = $RightColumn/StatsPanel/VBox/SlotLabel
 @onready var role_label: Label = $RightColumn/StatsPanel/VBox/RoleLabel
+## "Today: Loan Officer": the role the player works today (PlayerShift), apart
+## from "Role:", the career's rank. Hidden until today has a role.
+@onready var today_label: Label = $RightColumn/StatsPanel/VBox/TodayLabel
 @onready var score_label: Label = $RightColumn/StatsPanel/VBox/ScoreLabel
 @onready var reputation_label: Label = $RightColumn/StatsPanel/VBox/ReputationLabel
 @onready var xp_label: Label = $RightColumn/StatsPanel/VBox/XPLabel
@@ -99,6 +102,7 @@ var score_counter := HudCounter.new()
 var reputation_counter := HudCounter.new()
 var xp_counter := HudCounter.new()
 const SLOT_FADE_SECONDS: float = 0.15
+const TODAY_TEXT: String = "Today: %s"
 var _slot_text: String = ""
 var _slot_seen: bool = false
 ## 0 to 1: how far the slot line's crossfade has got (1: done).
@@ -147,6 +151,8 @@ func refresh() -> void:
 	slot_label.text = slot_text
 	slot_label.visible = slot_text != ""
 	role_label.text = "Role: %s" % role_name()
+	today_label.visible = PlayerShift.role_today != PlayerShift.Role.NONE
+	today_label.text = TODAY_TEXT % PlayerShift.role_title(PlayerShift.role_today)
 	var animate := EffectsSetting.is_on()
 	score_counter.set_target(ScoreManager.total_score, animate)
 	reputation_counter.set_target(ReputationManager.reputation, animate)

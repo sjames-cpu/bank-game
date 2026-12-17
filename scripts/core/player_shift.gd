@@ -34,6 +34,17 @@ const ROLE_NAMES: Dictionary[Role, String] = {
 	Role.BRANCH_MANAGER: "branch_manager",
 }
 
+## The roles by their names on screen (the cards, the HUD, the notices).
+const ROLE_TITLES: Dictionary[Role, String] = {
+	Role.TELLER: "Teller",
+	Role.LOAN_OFFICER: "Loan Officer",
+	Role.BRANCH_MANAGER: "Branch Manager",
+}
+
+## Said when a desk is not for today's role (the room's notice, a clock-in
+## button's error). %s: today's role.
+const WRONG_ROLE_TEXT: String = "You're working as a %s today. Change your role on the staff schedule board."
+
 ## Today's role: the saved role from Opening (or, with none saved, the first
 ## role clocked in at today).
 var role_today: Role = Role.NONE
@@ -76,9 +87,43 @@ func choose_role(role: Role) -> void:
 	current_role = role
 	next_role = Role.NONE
 
+## The staff schedule board's pick: the role from the next morning. Picking
+## the saved role again cancels a change waiting (next_role NONE). Today's
+## role and the saved one don't change; Opening applies it (new_day()).
+func set_next_role(role: Role) -> void:
+	next_role = Role.NONE if role == current_role else role
+
+## The role the next day will use: a change waiting for the morning, else
+## the saved role (NONE with none saved).
+func role_for_tomorrow() -> Role:
+	return next_role if next_role != Role.NONE else current_role
+
+func role_title(role: Role) -> String:
+	return ROLE_TITLES.get(role, "")
+
 ## Whether the player has yet to work a day as `role`.
 func is_first_day(role: Role) -> bool:
 	return role != Role.NONE and not first_days_done.has(role)
+
+## Why the player may not start work as `role` today ("" when they may): a
+## desk only starts work for today's role (WRONG_ROLE_TEXT), which also keeps
+## a second desk from being clocked in on the same day. Never refused with no
+## role for today yet (the tests-only fallback: the first clock-in decides),
+## nor for a role the player has not unlocked (that desk says what it needs).
+func clock_in_refusal(role: Role) -> String:
+	if role_today == Role.NONE or role_today == role or not _is_unlocked(role):
+		return ""
+	return WRONG_ROLE_TEXT % role_title(role_today)
+
+func _is_unlocked(role: Role) -> bool:
+	match role:
+		Role.TELLER:
+			return true
+		Role.LOAN_OFFICER:
+			return XPManager.is_loan_officer_unlocked or XPManager.is_branch_manager_unlocked
+		Role.BRANCH_MANAGER:
+			return XPManager.is_branch_manager_unlocked
+	return false
 
 func is_on_shift() -> bool:
 	return on_shift != Role.NONE

@@ -25,12 +25,15 @@ const SKIPPED_TEXT: String = "%s slot skipped"
 const SHIFT_STARTED_TEXT: String = "Your shift has started."
 const CUTOFF_TEXT: String = "The 2 PM cutoff has passed: transactions from now on post on the next business day."
 const CLOSING_TEXT: String = "The branch closes. Do your closing count, then head home."
+## The role the player works today, under the slot's news.
+const ROLE_TEXT: String = "Working as: %s"
 const CONFIRM_TEXT: String = "Go home early?\n\nThe rest of today's slots are skipped: their customers, and the XP they would have earned, are lost. You'll still do your closing count before you leave."
 
 @onready var card_panel: PanelContainer = $Root/CardPanel
 @onready var slot_label: Label = $Root/CardPanel/VBox/SlotLabel
 @onready var done_label: Label = $Root/CardPanel/VBox/DoneLabel
 @onready var note_label: Label = $Root/CardPanel/VBox/NoteLabel
+@onready var role_label: Label = $Root/CardPanel/VBox/RoleLabel
 @onready var continue_button: Button = $Root/CardPanel/VBox/ContinueButton
 @onready var go_home_button: Button = $Root/CardPanel/VBox/GoHomeButton
 @onready var confirm_panel: PanelContainer = $Root/ConfirmPanel
@@ -93,6 +96,8 @@ func _show() -> void:
 	done_label.visible = done_label.text != ""
 	note_label.text = note_text()
 	note_label.visible = note_label.text != ""
+	role_label.visible = PlayerShift.role_today != PlayerShift.Role.NONE
+	role_label.text = ROLE_TEXT % PlayerShift.role_title(PlayerShift.role_today)
 	go_home_button.visible = DayFlow.can_go_home_early()
 	visible = true
 	get_tree().paused = true

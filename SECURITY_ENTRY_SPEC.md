@@ -61,13 +61,14 @@ The same fades, but only Maria checking and calling the all-clear. It should be 
 - The change to the cutscene player (non-pausing movement for scene characters / outdoor stage).
 - The staff walk-in and the player's start position at Opening (`teller_room.gd`).
 - New outdoor art.
-- Still to settle with James: the **role preselect screen** (decided: mandatory) and **switching back to an earlier role** (still open).
+- Still to settle with James: the role preselect screen (done: mandatory at the first day of a session) and **switching back to an earlier role** (still open).
 
 ## 9. Order of work (one session each; "Step 0 — plan first"; playtest after each)
 0. Talk to James. **Done.**
 1. **Proof test:** one character walking with its animation on a stage while the game is paused. **Done, Dec 15** (approach B works).
 2. **Outdoor scene:** stage + placeholder art, normal and short versions, fades, walking speed; F5 plays it.
 3. **Staff walk-in:** fade into the room, player inside the door, staff walk to their desks (Teller days only); Esc jumps here. **Done, Dec 16** (F6 plays it; staff and customers now walk at 80).
+3b. **Role selection: sessions 1-2 done** (the role is a saved setting; the select screen, the staff schedule board, role reminders, the first-day hook and desks refusing the wrong role). **Session 3 is next** (the entrance scene on every Teller day); session 4 the two unusual scenes.
 4. **Later, after the role preselect:** play it at the start of every Teller day, before clock-in. Its effects must come from the **picked scene**, not from the scene finishing, so skipping can't avoid them.
 
 ## 10. Not in this spec (later)
