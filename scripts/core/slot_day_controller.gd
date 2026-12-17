@@ -18,11 +18,20 @@ class_name SlotDayController
 ##   role has not had its first day yet (PlayerShift.is_first_day()), the
 ##   signal says so. Nothing listens yet: a role's first-day scene will
 ##   connect here from its own folder (Teller or Loan) and call
-##   Cutscenes.play(); this shared code never plays one itself.
+##   Cutscenes.play(); this shared code never plays one itself;
+## - day_started(role): after that hook, every started day with a role, for a
+##   role's own opening (the Teller's security entry connects to it).
 
 ## A day has started (Opening, today's role known) and this is the player's
 ## first day in that role. Emitted once per day, never for a day with no role.
 signal first_day_started(role: PlayerShift.Role)
+
+## A day has started (Opening, today's role known), whether or not it is the
+## player's first in the role. Emitted once per started day, after
+## first_day_started, and never for a day with no role (the tests-only
+## fallback). A role's own code connects here to open its day (the Teller's
+## security entry); this shared code plays nothing itself.
+signal day_started(role: PlayerShift.Role)
 
 const DEBUG_SKIP_SLOT_ACTION: StringName = &"debug_skip_slot"
 ## The doormat's notice when pressed, and its prompt (TellerRoom builds the
@@ -76,6 +85,7 @@ func start_day() -> void:
 	DayFlow.pause_between_slots = true
 	DayFlow.start_day()
 	_run_first_day_hook()
+	_announce_day_started()
 
 ## After the day has started (Opening has made the saved role today's): if
 ## it is the first day in that role, says so, once for the day.
@@ -87,6 +97,12 @@ func _run_first_day_hook() -> void:
 		return
 	_first_day_hook_day = GameClock.day
 	first_day_started.emit(role)
+
+## After the first-day hook: says the day has started with today's role.
+func _announce_day_started() -> void:
+	if not DayFlow.is_running() or PlayerShift.role_today == PlayerShift.Role.NONE:
+		return
+	day_started.emit(PlayerShift.role_today)
 
 ## Whether the role select screen is still to be answered before the day.
 func is_role_select_pending() -> bool:
