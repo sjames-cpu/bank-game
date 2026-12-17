@@ -461,11 +461,13 @@ func test_three_warnings_demote_to_loan_officer() -> void:
 	assert_bool(room.branch_manager_desk.visible).is_false()
 	assert_bool(room.branch_manager_desk.monitoring).is_false()
 	eod.next_day_button.pressed.emit()
-	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("E — Clock in (Player Teller Window)")
+	# Demoted to Loan Officer, so the day is a Loan Officer day (desk refusal):
+	# the Player Teller Window needs the role changed on the board first.
+	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("Player Teller Window — you're working as a Loan Officer today")
 	assert_str(room.interaction_prompt_text(room.loan_officer_desk)).is_equal("E — Clock in (Loan Desk 1)")
 	room._on_teller_desk_interacted()
-	assert_bool(ts.visible).is_true()
-	close_desk()
+	assert_bool(ts.visible).is_false()
+	assert_str(room.desk_notice_label.text).is_equal(PlayerShift.WRONG_ROLE_TEXT % "Loan Officer")
 	room._on_loan_officer_desk_interacted()
 	assert_bool(room.loan_officer_screen.visible).is_true()
 	room.loan_officer_screen.close_button.pressed.emit()

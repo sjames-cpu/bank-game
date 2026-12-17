@@ -94,6 +94,9 @@ const DEBUG_LOAN_OFFICER_REPUTATION: int = 50
 var debug_cheats_enabled: bool = OS.is_debug_build()
 
 ## The staff schedule board's prompt (%s: the interact key's name).
+## The prompt of a desk that isn't for today's role (desk name, today's role).
+const WRONG_ROLE_PROMPT: String = "%s — you're working as a %s today"
+
 const SCHEDULE_BOARD_PROMPT: String = "%s — Staff schedule board (change your role)"
 
 ## Name the player's own window is reported to XPManager under while on shift.
@@ -726,12 +729,21 @@ func interaction_prompt_text(desk: Interactable) -> String:
 			return _staffed_desk_text(ScheduleManager.SLOT_TELLER_WINDOW_3, WINDOW_STAFFED_TEXT)
 		if is_window_covered():
 			return WINDOW_COVERED_TEXT % cover_npc.staff.staff_name
+		var wrong_teller := _wrong_role_prompt(PLAYER_TELLER_WINDOW, PlayerShift.Role.TELLER)
+		if wrong_teller != "":
+			return wrong_teller
 		return teller_desk_controller.prompt_text(key)
 	if desk == loan_officer_desk:
 		if XPManager.is_branch_manager_unlocked:
 			return _staffed_desk_text(ScheduleManager.SLOT_LOAN_DESK_1, LOAN_DESK_STAFFED_TEXT)
+		var wrong_loan := _wrong_role_prompt(ScheduleManager.SLOT_LOAN_DESK_1, PlayerShift.Role.LOAN_OFFICER)
+		if wrong_loan != "":
+			return wrong_loan
 		return loan_desk.prompt_text(key)
 	if desk == branch_manager_desk:
+		var wrong_manager := _wrong_role_prompt("Branch Manager desk", PlayerShift.Role.BRANCH_MANAGER)
+		if wrong_manager != "":
+			return wrong_manager
 		return "%s — Branch Manager desk" % key
 	if desk == exit_door:
 		if is_player_on_shift():
@@ -1045,6 +1057,8 @@ func _on_teller_desk_interacted() -> void:
 	if is_window_covered():
 		_show_notice(WINDOW_COVERED_TEXT % cover_npc.staff.staff_name)
 		return
+	if _refuses_wrong_role(PlayerShift.Role.TELLER):
+		return
 	teller_desk_controller.open_desk()
 
 # Stand-in: forwards to TellerDeskController. Remove in a later cleanup.
@@ -1061,7 +1075,25 @@ func _on_loan_officer_desk_interacted() -> void:
 	if XPManager.is_branch_manager_unlocked:
 		_show_desk_notice(ScheduleManager.SLOT_LOAN_DESK_1, LOAN_DESK_STAFFED_TEXT)
 		return
+	if _refuses_wrong_role(PlayerShift.Role.LOAN_OFFICER):
+		return
 	loan_desk.open_desk()
+
+## A desk only starts work for today's role (PlayerShift.clock_in_refusal()):
+## otherwise the notice says so and the desk stays shut. Returns whether it
+## refused.
+func _refuses_wrong_role(role: PlayerShift.Role) -> bool:
+	var refusal := PlayerShift.clock_in_refusal(role)
+	if refusal == "":
+		return false
+	_show_notice(refusal)
+	return true
+
+## The prompt of a desk that isn't for today's role, or "" when it is.
+func _wrong_role_prompt(desk_name: String, role: PlayerShift.Role) -> String:
+	if PlayerShift.clock_in_refusal(role) == "":
+		return ""
+	return WRONG_ROLE_PROMPT % [desk_name, PlayerShift.role_title(PlayerShift.role_today)]
 
 ## `template` (one %s) filled with whoever is assigned to `slot_name`, or
 ## UNASSIGNED_DESK_TEXT.
@@ -1095,6 +1127,8 @@ func _hide_desk_notice(token: int) -> void:
 ## see that function's doc comment.
 func _on_branch_manager_desk_interacted() -> void:
 	if branch_manager_screen.visible:
+		return
+	if _refuses_wrong_role(PlayerShift.Role.BRANCH_MANAGER):
 		return
 	branch_manager_screen.show_screen()
 

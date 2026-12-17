@@ -189,6 +189,12 @@ func _show_main_panel() -> void:
 
 ## No new shifts from Closing (BusinessDay.can_start_shift()).
 func _on_clock_in_button_pressed() -> void:
+	# A desk only starts work for today's role (PlayerShift.clock_in_refusal()).
+	var role_refusal := PlayerShift.clock_in_refusal(PlayerShift.Role.BRANCH_MANAGER)
+	if role_refusal != "":
+		error_label.text = role_refusal
+		error_label.visible = true
+		return
 	if not BusinessDay.can_start_shift():
 		error_label.text = BusinessDay.CLOCK_IN_REFUSED_TEXT
 		error_label.visible = true

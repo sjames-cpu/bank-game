@@ -41,6 +41,10 @@ const ROLE_TITLES: Dictionary[Role, String] = {
 	Role.BRANCH_MANAGER: "Branch Manager",
 }
 
+## Said when a desk is not for today's role (the room's notice, a clock-in
+## button's error). %s: today's role.
+const WRONG_ROLE_TEXT: String = "You're working as a %s today. Change your role on the staff schedule board."
+
 ## Today's role: the saved role from Opening (or, with none saved, the first
 ## role clocked in at today).
 var role_today: Role = Role.NONE
@@ -100,6 +104,26 @@ func role_title(role: Role) -> String:
 ## Whether the player has yet to work a day as `role`.
 func is_first_day(role: Role) -> bool:
 	return role != Role.NONE and not first_days_done.has(role)
+
+## Why the player may not start work as `role` today ("" when they may): a
+## desk only starts work for today's role (WRONG_ROLE_TEXT), which also keeps
+## a second desk from being clocked in on the same day. Never refused with no
+## role for today yet (the tests-only fallback: the first clock-in decides),
+## nor for a role the player has not unlocked (that desk says what it needs).
+func clock_in_refusal(role: Role) -> String:
+	if role_today == Role.NONE or role_today == role or not _is_unlocked(role):
+		return ""
+	return WRONG_ROLE_TEXT % role_title(role_today)
+
+func _is_unlocked(role: Role) -> bool:
+	match role:
+		Role.TELLER:
+			return true
+		Role.LOAN_OFFICER:
+			return XPManager.is_loan_officer_unlocked or XPManager.is_branch_manager_unlocked
+		Role.BRANCH_MANAGER:
+			return XPManager.is_branch_manager_unlocked
+	return false
 
 func is_on_shift() -> bool:
 	return on_shift != Role.NONE

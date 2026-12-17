@@ -158,7 +158,12 @@ func test_clock_out_sends_the_cover_teller_back_and_frees_the_window() -> void:
 	assert_int(cover.state).is_equal(StaffNPC.State.WALKING)
 	assert_vector(cover._route.back()).is_equal(room._break_spot_for(ScheduleManager.SLOT_TELLER_WINDOW_3))
 	assert_object(w3.staff_npc).is_null()
-	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("E — Clock in (Player Teller Window)")
+	# Today is still a Loan Officer day (desk refusal), so the window's prompt says
+	# so; the cover state is asserted directly: she is leaving and the window is
+	# no longer covered.
+	assert_bool(room.is_window_covered()).is_false()
+	assert_bool(room._cover_leaving).is_true()
+	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("Player Teller Window — you're working as a Loan Officer today")
 	cover.route_finished.emit()
 	await frames(1)
 	assert_object(room.cover_npc).is_null()
@@ -235,7 +240,11 @@ func test_the_cover_falls_back_to_a_free_teller_or_nobody() -> void:
 	loan_clock_in()
 	assert_object(room.cover_npc).is_null()
 	assert_bool(w3.active).is_false()
-	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("E — Clock in (Player Teller Window)")
+	# A Loan Officer day (desk refusal): the prompt says so, and the cover state
+	# is asserted directly: nobody covers and the window is not covered.
+	assert_bool(room.is_window_covered()).is_false()
+	assert_object(room.cover_npc).is_null()
+	assert_str(room.interaction_prompt_text(room.teller_desk)).is_equal("Player Teller Window — you're working as a Loan Officer today")
 	loan_clock_out()
 	await go_to_next_day()
 

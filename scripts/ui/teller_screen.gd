@@ -1341,6 +1341,13 @@ func _calculate_expected_ending_cents() -> int:
 ## Also the Recount button: while awaiting_opening_recount, the same button
 ## (relabelled) reopens the count for the same opening.
 func _on_clock_in_button_pressed() -> void:
+	# A desk only starts work for today's role (a recount of a shift already
+	# being opened is that shift's own).
+	var role_refusal := PlayerShift.clock_in_refusal(PlayerShift.Role.TELLER)
+	if not awaiting_opening_recount and role_refusal != "":
+		error_label.text = role_refusal
+		error_label.visible = true
+		return
 	# No new shifts after BusinessDay.LAST_CLOCK_IN (a recount of a shift
 	# already being opened is fine).
 	if not awaiting_opening_recount and not BusinessDay.can_start_shift():

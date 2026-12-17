@@ -6,8 +6,8 @@ extends "res://tests/support/teller_room_suite.gd"
 ## unlocking a role never changes it. Role selection keeps this for tests
 ## that set no role (the test-only fallback).
 ##
-## Pre-approved to change in session 2: "a second desk can be clocked in the
-## same day" becomes "the second desk refuses" when desk refusal lands.
+## Desk refusal (session 2, commit 4) changed one of these: a second desk can
+## no longer be clocked in the same day, it refuses (below).
 
 func loan_clock_in() -> void:
 	XPManager.is_loan_officer_unlocked = true
@@ -37,13 +37,17 @@ func test_with_no_role_saved_a_new_day_clears_todays_role() -> void:
 	loan_clock_in()
 	assert_int(PlayerShift.role_today).is_equal(PlayerShift.Role.LOAN_OFFICER)
 
-func test_a_second_desk_can_be_clocked_in_the_same_day() -> void:
+func test_a_second_desk_refuses_the_same_day() -> void:
 	clock_in()
 	loan_clock_in()
-	assert_bool(room.loan_officer_screen.is_clocked_in()).is_true()
-	assert_int(PlayerShift.on_shift).is_equal(PlayerShift.Role.LOAN_OFFICER)
+	var refusal := PlayerShift.WRONG_ROLE_TEXT % "Teller"
+	assert_bool(room.loan_officer_screen.is_clocked_in()).is_false()
+	assert_int(PlayerShift.on_shift).is_equal(PlayerShift.Role.TELLER)
 	# Today's role stays the first desk's.
 	assert_int(PlayerShift.role_today).is_equal(PlayerShift.Role.TELLER)
+	# The desk said so, and so did the clock-in button.
+	assert_str(room.desk_notice_label.text).is_equal(refusal)
+	assert_str(room.loan_officer_screen.error_label.text).is_equal(refusal)
 
 func test_a_loan_officer_unlock_mid_shift_leaves_todays_role() -> void:
 	clock_in()

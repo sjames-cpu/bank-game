@@ -150,6 +150,18 @@ func test_hud_shift_status_for_loan_desk_and_branch_manager_office() -> void:
 	assert_str(hud.shift_label.text).is_equal("On shift — Loan Desk 1")
 	assert_str(hud.slot_label.text).is_equal("Application: 0 / 1")
 
+	# The Branch Manager office is not a second desk for the same day: today's
+	# role is the Loan Officer's, so its clock-in refuses (desk refusal, session 2).
+	promote()
+	var bm: BranchManagerScreen = room.branch_manager_screen
+	bm.show_screen()
+	bm.clock_in_button.pressed.emit()
+	assert_bool(bm.is_clocked_in()).is_false()
+	assert_str(bm.error_label.text).is_equal(PlayerShift.WRONG_ROLE_TEXT % "Loan Officer")
+	await settle()
+	assert_str(hud.shift_label.text).is_equal("On shift — Loan Desk 1")
+
+func test_hud_shift_status_for_the_branch_manager_office() -> void:
 	promote()
 	var bm: BranchManagerScreen = room.branch_manager_screen
 	bm.show_screen()
