@@ -1117,10 +1117,22 @@ func show_timed_notice(text: String, seconds: float) -> void:
 	desk_notice_label.text = text
 	desk_notice.visible = true
 	_desk_notice_token += 1
-	get_tree().create_timer(seconds, false).timeout.connect(_hide_desk_notice.bind(_desk_notice_token))
+	# Real time (process_always): a timer that pauses with the tree would freeze
+	# the notice over whatever desk screen opens next.
+	get_tree().create_timer(seconds, true).timeout.connect(_hide_desk_notice.bind(_desk_notice_token))
 
 func _hide_desk_notice(token: int) -> void:
 	if token == _desk_notice_token:
+		desk_notice.visible = false
+
+## A desk screen, letter or card pausing the room takes a timed notice down:
+## it is about the room, never something to read over a screen. (The room is
+## pausable, so it hears this; see desk_notice_timing_test.gd.) The vault's
+## live "Waiting for [Name]…" notice is left as it was: _update_vault_notice()
+## and _on_vault_ready_to_open() look after it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_node_ready() and not _vault_notice_shown:
+		_desk_notice_token += 1
 		desk_notice.visible = false
 
 ## Guarded against re-entry the same way _on_teller_desk_interacted() is —

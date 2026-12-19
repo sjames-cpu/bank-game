@@ -19,8 +19,11 @@ const AGREE_BUTTON_TEXT: String = "I agree"
 ## The complaint quizzed in the last lesson (CustomerComplaintsData).
 const QUIZ_COMPLAINT: String = "I've been waiting forever, this is unacceptable."
 
+## With the training off (OnboardingManager.training_enabled) the letter
+## doesn't promise it.
 static func background_check_body() -> String:
-	return "Welcome to the branch.\n\nYour background check has cleared: your identity, employment history and references have been verified, as bank policy requires for everyone who handles customer cash.\n\nNext comes your employment contract, then a short compliance training before your first shift."
+	var next := "Next comes your employment contract, then a short compliance training before your first shift." if OnboardingManager.training_enabled else "Next comes your employment contract."
+	return "Welcome to the branch.\n\nYour background check has cleared: your identity, employment history and references have been verified, as bank policy requires for everyone who handles customer cash.\n\n" + next
 
 ## The contract for the career as it stands: a Teller, on probation or not.
 static func contract_body() -> String:

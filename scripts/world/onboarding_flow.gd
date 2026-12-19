@@ -29,6 +29,11 @@ func is_running() -> bool:
 	return not OnboardingManager.is_complete()
 
 func _show_current() -> void:
+	# Done, or only lessons left with the training off
+	# (OnboardingManager.training_enabled).
+	if OnboardingManager.is_complete():
+		finished.emit()
+		return
 	var step := OnboardingManager.step
 	match step:
 		OnboardingManager.Step.BACKGROUND_CHECK:
