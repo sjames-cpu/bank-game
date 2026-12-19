@@ -51,6 +51,7 @@ func before_test() -> void:
 	# positions, outlines and zooms stay exactly where the checks expect them.
 	use_test_settings(false)
 	use_interview_setting(InterviewManager.INTERVIEW_ENABLED)
+	OnboardingManager.training_enabled = true # the lessons' tests; training_switch_test.gd covers it off
 	# The role select screen is off unless a test turns it on
 	# (role_select_test.gd): the first clock-in decides the day's role.
 	RoleSelectScreen.enabled = false
