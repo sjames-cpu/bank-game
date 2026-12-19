@@ -8,13 +8,18 @@ class_name SecurityEntryDay
 ## to their desks (StaffWalkIn). Skipping the scene (Esc) still leads into
 ## the fade and the walk-in.
 ##
-## **At the start of every Teller day** (Role Selection session 3):
-## SlotDayController.day_started(role) calls start_for_day(), which plays the
-## scene SecurityEntryPicker picks for the career day (the full one on days 1
-## to 3, the short one after) and then the walk-in, before the player can
-## clock in. Only for the Teller (a Loan Officer or Branch Manager day, and a
-## day with no role, play nothing), once per business day, and only while
-## `enabled` (true in the game; room tests turn it off, like the role select).
+## **At the start of every Teller day** (Role Selection session 3, Teller
+## Step 1a step 4): SlotDayController.day_started(role), connected by
+## SlotWiring, calls start_for_day(), which plays the scene
+## SecurityEntryPicker picks for the career day and then the walk-in, before
+## the player can clock in. The picker (option A) is a pure function of the
+## career day: the full normal scene on days 1 to 3, the short one from
+## TellerConfig.SECURITY_SHORT_FROM_DAY (4); no roll and nothing saved (the
+## unusual scenes of session 4 slot in there). Only for the Teller (a Loan
+## Officer or Branch Manager day, and a day with no role, play nothing), once
+## per business day, and only while `enabled` (true in the game; room_suite.gd
+## turns it off for every room test, like the role select, and
+## security_entry_start_test.gd turns it back on).
 ## It starts in the same call as the pick or the next-day button, so the
 ## opaque outdoor stage is on top from the first frame and the room is never
 ## seen between them; if another scene is still playing (a first-day scene) it
